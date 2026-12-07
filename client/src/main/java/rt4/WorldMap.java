@@ -1663,12 +1663,18 @@ public class WorldMap {
 			renderMapViewport(dstH, 0, centerY, centerX, 0, srcBottom, dstW, srcLeft);
 			renderMapIcons(dstH, 0, centerY, srcBottom, dstW, 0, srcLeft, centerX);
 			renderMapLabels(0, 0, srcLeft, dstH, srcBottom, centerX, centerY, dstW);
+			if (rts.GeneratedWorldMap.isGenerated(currentMap)) {
+				rts.GeneratedWorldMap.drawPlayerMarker(0, 0, dstH, dstW, srcLeft, centerX, centerY, srcBottom);
+			}
 			GlRaster.drawPixels(renderBuffer.pixels, dstX, dstY, dstH, dstW);
 			SoftwareRaster.pixels = null;
 		} else {
 			renderMapViewport(dstH + dstX, dstY, centerY, centerX, dstX, srcBottom, dstY + dstW, srcLeft);
 			renderMapIcons(dstX + dstH, dstX, centerY, srcBottom, dstW + dstY, dstY, srcLeft, centerX);
 			renderMapLabels(dstX, dstY, srcLeft, dstX + dstH, srcBottom, centerX, centerY, dstW + dstY);
+			if (rts.GeneratedWorldMap.isGenerated(currentMap)) {
+				rts.GeneratedWorldMap.drawPlayerMarker(dstX, dstY, dstX + dstH, dstY + dstW, srcLeft, centerX, centerY, srcBottom);
+			}
 		}
 		if (highlightPulseCount > 0) {
 			Cs1ScriptRunner.mapHighlightPulseCounter--;

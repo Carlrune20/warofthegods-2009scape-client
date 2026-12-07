@@ -38,6 +38,11 @@ public final class GeneratedWorldMap {
 	private GeneratedWorldMap() {
 	}
 
+	/** The most recently built generated world map, or null. */
+	public static Map current() {
+		return cached;
+	}
+
 	public static boolean isGenerated(Map map) {
 		return map != null && map.group.strEquals(GROUP);
 	}
@@ -91,6 +96,33 @@ public final class GeneratedWorldMap {
 		cachedMaxRx = maxRx;
 		cachedMaxRy = maxRy;
 		return map;
+	}
+
+	private static final rt4.JagString YOU_ARE_HERE = rt4.JagString.parse("You are here");
+
+	/**
+	 * Draws a pulsing "You are here" marker at the player's tile. The stock marker is placed by a
+	 * client script that only knows the RuneScape map, so generated maps draw their own.
+	 * Arguments are the destination rectangle in pixels and the visible map rectangle in map
+	 * columns and rows, as WorldMap.render computes them.
+	 */
+	public static void drawPlayerMarker(int dstLeft, int dstTop, int dstRight, int dstBottom, int srcLeft, int srcTop, int srcRight, int srcBottom) {
+		if (rt4.PlayerList.self == null || srcRight <= srcLeft || srcBottom <= srcTop) {
+			return;
+		}
+		int worldX = (rt4.PlayerList.self.xFine >> 7) + rt4.Camera.originX;
+		int worldY = (rt4.PlayerList.self.yFine >> 7) + rt4.Camera.originY;
+		int col = worldX - rt4.WorldMap.originX;
+		int row = rt4.WorldMap.originY + rt4.WorldMap.length - worldY - 1;
+		int px = dstLeft + (int) (((long) (dstRight - dstLeft) * (col * 2 + 1 - srcLeft * 2)) / ((srcRight - srcLeft) * 2L));
+		int py = dstTop + (int) (((long) (dstBottom - dstTop) * (row * 2 + 1 - srcTop * 2)) / ((srcBottom - srcTop) * 2L));
+		int pulse = (int) (System.currentTimeMillis() / 60L % 20L);
+		int alpha = pulse < 10 ? pulse * 10 : (20 - pulse) * 10;
+		rt4.SoftwareRaster.fillCircleAlpha(px, py, 13, alpha);
+		rt4.SoftwareRaster.fillCircleAlpha(px, py, 9, alpha);
+		rt4.SoftwareRaster.fillRect(px - 3, py - 3, 7, 7, 0x000000);
+		rt4.SoftwareRaster.fillRect(px - 2, py - 2, 5, 5, 0xffff00);
+		if (!rt4.GlRenderer.enabled) rt4.Fonts.b12Full.renderCenter(YOU_ARE_HERE, px, py - 12, 0xffff00, 0);
 	}
 
 	private interface RegionWriter {
