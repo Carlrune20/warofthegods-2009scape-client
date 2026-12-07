@@ -329,6 +329,7 @@ public final class ScriptRunner {
 			client.audioLoop();
 			clearSceneScenery();
 			drawOverheads(top, width, left, viewportZoom, height, viewportZoom);
+			rts.game.RtsControls.drawWorldOverlay(top, width, left, height, viewportZoom);
 			MiniMap.renderHeadHints(width, left, height, viewportZoom, viewportZoom, top);
 		} else {
 			SoftwareRaster.fillRect(left, top, width, height, 0);
@@ -336,6 +337,7 @@ public final class ScriptRunner {
 			client.audioLoop();
 			clearSceneScenery();
 			drawOverheads(top, width, left, 256, height, 256);
+			rts.game.RtsControls.drawWorldOverlay(top, width, left, height, 256);
 			MiniMap.renderHeadHints(width, left, height, 256, 256, top);
 		}
 		((Js5GlTextureProvider) Rasteriser.textureProvider).resetAnimatedTextures(Protocol.sceneDelta);

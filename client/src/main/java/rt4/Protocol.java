@@ -20,7 +20,7 @@ public class Protocol {
 	@OriginalMember(owner = "client!dh", name = "d", descriptor = "[I")
 	public static final int[] extendedIds = new int[4096];
 	@OriginalMember(owner = "client!ta", name = "z", descriptor = "[I")
-	public static final int[] PACKET_LENGTHS = new int[]{-1, 0, 8, 0, 2, 0, 0, 0, 0, 12, 0, 1, 0, 3, 7, 0, 15, 6, 0, 0, 4, 7, -2, -1, 2, 0, 2, 8, 0, 0, 0, 0, -2, 5, 0, 0, 8, 3, 6, 0, 0, 0, -1, 0, -1, 0, 0, 6, -2, 0, 12, 0, 0, 0, -1, -2, 10, 0, 0, 0, 3, 0, -1, 0, 0, 5, 6, 0, 0, 8, -1, -1, 0, 8, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 6, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 5, 0, 0, -2, 0, 0, 0, 0, 0, 12, 2, 0, -2, -2, 20, 0, 0, 10, 0, 15, 0, -1, 0, 8, -2, 0, 0, 0, 8, 0, 12, 0, 0, 7, 0, 0, 0, 0, 0, -1, -1, 0, 4, 5, 0, 0, 0, 6, 0, 0, 0, 0, 8, 9, 0, 0, 0, 2, -1, 0, -2, 0, 4, 14, 0, 0, 0, 24, 0, -2, 5, 0, 0, 0, 10, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 2, 1, 0, 0, 2, -1, 1, 0, 0, 0, 0, 14, 0, 0, 0, 0, 10, 5, 0, 0, 0, 0, 0, -2, 0, 0, 9, 0, 0, 8, 0, 0, 0, 0, -2, 6, 0, 0, 0, -2, 0, 3, 0, 1, 7, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, -1, 0, 0, -2, 0, 0, 3, 0, 0};
+	public static final int[] PACKET_LENGTHS = new int[]{-1, 0, 8, 0, 2, 0, 0, 0, 0, 12, 0, 1, 0, 3, 7, 0, 15, 6, 0, 0, 4, 7, -2, -1, 2, 0, 2, 8, 0, 0, 0, 0, -2, 5, 0, 0, 8, 3, 6, 0, 0, 0, -1, 0, -1, 0, 0, 6, -2, 0, 12, 0, 0, 0, -1, -2, 10, 0, 0, 0, 3, 0, -1, 0, 0, 5, 6, 0, 0, 8, -1, -1, 0, 8, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 6, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 5, 0, 0, -2, 0, 0, 0, 0, 0, 12, 2, 0, -2, -2, 20, 0, 0, 10, 0, 15, 0, -1, 0, 8, -2, 0, 0, 0, 8, 0, 12, 0, 0, 7, 0, 0, 0, 0, 0, -1, -1, 0, 4, 5, 0, 0, 0, 6, 0, 0, 0, 0, 8, 9, 0, 0, 0, 2, -1, 0, -2, 0, 4, 14, 0, 0, 0, 24, 0, -2, 5, 0, 0, 0, 10, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 2, 1, 0, 0, 2, -1, 1, 0, 0, 0, 0, 14, 0, 0, 0, 0, 10, 5, 0, 0, 0, 0, 0, -2, 0, 0, 9, 0, 0, 8, 0, 0, 0, 0, -2, 6, 0, 0, 0, -2, 0, 3, 0, 1, 7, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, -1, 0, 0, -2, -2, 0, 3, 0, 0};
 	@OriginalMember(owner = "client!tl", name = "f", descriptor = "Lclient!na;")
 	public static final JagString ASSIST = JagString.parse(":assist:");
 	@OriginalMember(owner = "client!pl", name = "f", descriptor = "Lclient!na;")
@@ -955,6 +955,10 @@ public class Protocol {
 
 		if (opcode == rts.GeneratedMaps.OPCODE) {
 			rts.GeneratedMaps.read(inboundBuffer);
+			opcode = -1;
+			return true;
+		} else if (opcode == rts.game.RtsState.OPCODE) {
+			rts.game.RtsState.read(inboundBuffer);
 			opcode = -1;
 			return true;
 		} else if (opcode == ServerProt.VARP_SMALL) {
@@ -2902,6 +2906,7 @@ public class Protocol {
 												}
 											}
 											rts.RtsCamera.logicTick();
+											rts.game.RtsControls.logicTick();
 											if (Camera.cameraType == 1) {
 												Camera.updatePlayerCamera();
 											} else if (Camera.cameraType == 2) {
@@ -3537,6 +3542,10 @@ public class Protocol {
 	@OriginalMember(owner = "client!ah", name = "b", descriptor = "(I)V")
 	public static void processDefaultAction() {
 		if (InterfaceList.clickedInventoryComponent != null || Cs1ScriptRunner.draggedComponent != null) {
+			return;
+		}
+		// RTS fork: selection, orders, the command bar and the game menu take their clicks first.
+		if (rts.game.RtsControls.onClick()) {
 			return;
 		}
 		@Pc(20) int button = Mouse.clickButton;
