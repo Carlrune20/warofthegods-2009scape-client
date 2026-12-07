@@ -61,7 +61,7 @@ server opens (like "Enter amount") open chat by themselves. The bottom left of t
 | --- | --- |
 | V | Toggle RTS view (HD only) |
 | M | Open the world map |
-| B | Reserved for "new game" |
+| B | Game menu: set up teams, start a new game, end the game, surrender |
 | W A S D | Pan the RTS camera (Shift pans faster) |
 | Q / E, Left / Right | Rotate the RTS camera |
 | Up / Down | Tilt the RTS camera, all the way to top-down |
@@ -70,6 +70,22 @@ server opens (like "Enter amount") open chat by themselves. The bottom left of t
 
 In RTS view the camera is free of your hero, and the server sends NPCs around the point the camera looks at
 instead of around your hero (within the 104x104 area the client has loaded).
+
+**Commanding your army** (in RTS view, during a game; `/rts quickgame` starts Saradomin vs Zamorak):
+
+| Input | Action |
+| --- | --- |
+| Left-click a unit or building | Select it (Shift adds to the selection) |
+| Left-drag | Box select (soldiers are preferred over workers) |
+| Right-click the ground | Move there (Ctrl: attack-move, fighting anything on the way) |
+| Right-click an enemy unit, player or building | Attack it |
+| Right-click your own unfinished building, with workers | Help build it |
+| Right-click with only a building selected | Set its rally point |
+| Command bar (bottom of the view) | Workers: pick a building, then left-click to place it (Shift: place several). Buildings: train (Shift: 5) and cancel. Soldiers: attack-move and stop |
+| Esc | Cancel placing or attack-move, close the game menu |
+
+The top left shows your god, resources (or "Deathmatch" while everything is free) and units/housing. Team
+colours ring every unit and outline every building, with health bars when damaged or selected.
 
 ## Deviations
 

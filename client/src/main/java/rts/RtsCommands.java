@@ -21,6 +21,10 @@ public final class RtsCommands {
 		}
 		switch (parts[0]) {
 			case "::rts":
+				// Bare /rts toggles the view; /rts <command> is a game command for the server.
+				if (parts.length > 1) {
+					return false;
+				}
 				RtsCamera.toggle();
 				return true;
 			case "::worldrender":

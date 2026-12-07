@@ -19,6 +19,8 @@ public final class RtsHud {
 		if (client.gameState != 30 || Fonts.p12Full == null) {
 			return;
 		}
+		rts.game.RtsControls.drawHud(x, y, width, height);
+		rts.game.TeamMenu.draw();
 		int left = x + 6;
 		int bottom = y + height - 6;
 		Fonts.p12Full.renderLeft(RtsInput.chatOpen ? CHAT_OPEN : CHAT_CLOSED, left, bottom, RtsInput.chatOpen ? WHITE : YELLOW, 0);
