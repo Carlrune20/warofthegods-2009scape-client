@@ -49,8 +49,8 @@ public final class ImageProducerFrameBuffer extends FrameBuffer implements Image
 	public final void drawAt(@OriginalArg(0) int width, @OriginalArg(1) int x, @OriginalArg(3) int height, @OriginalArg(4) Graphics graphics, @OriginalArg(5) int y) {
 		this.flushPixels(width, height, x, y);
 		@Pc(17) Shape shape = graphics.getClip();
-		graphics.clipRect(x, y, width, height);
-		graphics.drawImage(this.image, 0, 0, this);
+		clipScaled(graphics, x, y, width, height);
+		this.drawScaled(graphics, this);
 		graphics.setClip(shape);
 	}
 
@@ -78,7 +78,7 @@ public final class ImageProducerFrameBuffer extends FrameBuffer implements Image
 	@Override
 	public final void draw(@OriginalArg(2) Graphics graphics) {
 		this.setPixels();
-		graphics.drawImage(this.image, 0, 0, this);
+		this.drawScaled(graphics, this);
 	}
 
 	@OriginalMember(owner = "client!di", name = "a", descriptor = "(IZILjava/awt/Component;)V")

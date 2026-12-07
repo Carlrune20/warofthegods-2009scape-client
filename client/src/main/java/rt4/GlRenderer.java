@@ -737,8 +737,8 @@ public final class GlRenderer {
 			gl = GLContext.getCurrentGL().getGL2();
 			gl.glLineWidth((float) GameShell.canvasScale);
 			enabled = true;
-			canvasWidth = canvas.getSize().width;
-			canvasHeight = canvas.getSize().height;
+			canvasWidth = GameShell.canvasWidth;
+			canvasHeight = GameShell.canvasHeight;
 			result = checkContext();
 			if (result != 0) {
 				quit();

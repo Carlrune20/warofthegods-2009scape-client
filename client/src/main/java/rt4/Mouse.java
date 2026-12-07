@@ -110,8 +110,8 @@ public final class Mouse implements MouseListener, MouseMotionListener, FocusLis
 	public final synchronized void mouseMoved(@OriginalArg(0) MouseEvent event) {
 		if (instance != null) {
 			idleLoops = 0;
-			currentMouseX = event.getX();
-			currentMouseY = event.getY();
+			currentMouseX = rts.DisplaySettings.toLogical(event.getX());
+			currentMouseY = rts.DisplaySettings.toLogical(event.getY());
 		}
 	}
 
@@ -126,8 +126,8 @@ public final class Mouse implements MouseListener, MouseMotionListener, FocusLis
 	@OriginalMember(owner = "client!ug", name = "mouseDragged", descriptor = "(Ljava/awt/event/MouseEvent;)V")
 	@Override
 	public final synchronized void mouseDragged(@OriginalArg(0) MouseEvent event) {
-		int x = event.getX();
-		int y = event.getY();
+		int x = rts.DisplaySettings.toLogical(event.getX());
+		int y = rts.DisplaySettings.toLogical(event.getY());
 
 		if (SwingUtilities.isMiddleMouseButton(event)) return;
 
@@ -179,8 +179,8 @@ public final class Mouse implements MouseListener, MouseMotionListener, FocusLis
 
 		if (instance != null) {
 			idleLoops = 0;
-			pendingClickX = event.getX();
-			pendingClickY = event.getY();
+			pendingClickX = rts.DisplaySettings.toLogical(event.getX());
+			pendingClickY = rts.DisplaySettings.toLogical(event.getY());
 			pendingClickTime = MonotonicClock.currentTimeMillis();
 			if ((event.getModifiersEx() & MouseEvent.BUTTON3_DOWN_MASK) == 0) {
 				pendingClickButton = 1;
@@ -217,8 +217,8 @@ public final class Mouse implements MouseListener, MouseMotionListener, FocusLis
 	public final synchronized void mouseEntered(@OriginalArg(0) MouseEvent event) {
 		if (instance != null) {
 			idleLoops = 0;
-			currentMouseX = event.getX();
-			currentMouseY = event.getY();
+			currentMouseX = rts.DisplaySettings.toLogical(event.getX());
+			currentMouseY = rts.DisplaySettings.toLogical(event.getY());
 		}
 	}
 }

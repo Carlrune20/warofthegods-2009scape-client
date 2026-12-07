@@ -304,6 +304,11 @@ public final class Keyboard implements KeyListener, FocusListener {
 		}
 
 		idleLoops = 0;
+		if (rts.ClientSettingsWindow.isHotkey(event)) {
+			event.consume();
+			rts.ClientSettingsWindow.open();
+			return;
+		}
 		@Pc(7) int code = event.getKeyCode();
 		if (code >= 0 && CODE_MAP.length > code) {
 			code = CODE_MAP[code];

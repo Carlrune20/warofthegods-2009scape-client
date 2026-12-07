@@ -118,17 +118,7 @@ public final class DisplayMode {
 			GameShell.frameWidth -= insets.right + insets.left;
 			GameShell.frameHeight -= insets.bottom + insets.top;
 		}
-		if (newMode >= 2 || resizableSD) {
-			GameShell.canvasWidth = GameShell.frameWidth;
-			GameShell.canvasHeight = GameShell.frameHeight;
-			GameShell.leftMargin = 0;
-			GameShell.topMargin = 0;
-		} else {
-			GameShell.topMargin = 0;
-			GameShell.leftMargin = (GameShell.frameWidth - 765) / 2;
-			GameShell.canvasWidth = 765;
-			GameShell.canvasHeight = 503;
-		}
+		rts.DisplaySettings.layout(newMode >= 2 || resizableSD);
 		/**
 		 * This code bock executes for Fullscreen mode and removes current canvas in main frame window
 		 * with a new canvas for the fullscreen frame window. Else if no canvas is replaced then just makes
@@ -150,7 +140,11 @@ public final class DisplayMode {
 			if (GlRenderer.enabled) {
 				GlRenderer.setCanvasSize(GameShell.canvasWidth, GameShell.canvasHeight);
 			}
-			GameShell.canvas.setSize(GameShell.canvasWidth, GameShell.canvasHeight);
+			GameShell.canvas.setSize(rts.DisplaySettings.canvasPixelWidth(), rts.DisplaySettings.canvasPixelHeight());
+			if (!GlRenderer.enabled && !useHD && SoftwareRaster.frameBuffer != null && (SoftwareRaster.frameBuffer.width != GameShell.canvasWidth || SoftwareRaster.frameBuffer.height != GameShell.canvasHeight)) {
+				// The logical size changed (window resize or GUI scale change in resizable SD).
+				SoftwareRaster.frameBuffer = FrameBuffer.create(GameShell.canvasHeight, GameShell.canvasWidth, GameShell.canvas);
+			}
 			if (GameShell.frame == container) {
 				insets = GameShell.frame.getInsets();
 				GameShell.canvas.setLocation(insets.left + GameShell.leftMargin, insets.top + GameShell.topMargin);
@@ -187,7 +181,7 @@ public final class DisplayMode {
 				GameShell.paintFrameLetterbox(); // Creates a black background for SD Mode window, gameplay frame will render on top of.
 				if (currentMode == 0) {
 					if(resizableSD)
-						SoftwareRaster.frameBuffer = FrameBuffer.create(GameShell.frameHeight, GameShell.frameWidth, GameShell.canvas);
+						SoftwareRaster.frameBuffer = FrameBuffer.create(GameShell.canvasHeight, GameShell.canvasWidth, GameShell.canvas);
 					else
 						SoftwareRaster.frameBuffer = FrameBuffer.create(503, 765, GameShell.canvas);
 				} else {
@@ -239,7 +233,7 @@ public final class DisplayMode {
 		} else if (newMode == 0 && currentMode > 0) { // This is when client switches from any other mode to SD Mode
 			GameShell.thread.setPriority(1);
 			if(resizableSD)
-				SoftwareRaster.frameBuffer = FrameBuffer.create(GameShell.frameHeight, GameShell.frameWidth, GameShell.canvas);
+				SoftwareRaster.frameBuffer = FrameBuffer.create(GameShell.canvasHeight, GameShell.canvasWidth, GameShell.canvas);
 			else
 				SoftwareRaster.frameBuffer = FrameBuffer.create(503, 765, GameShell.canvas);
 			SoftwareModel.enableBucketSortMode();

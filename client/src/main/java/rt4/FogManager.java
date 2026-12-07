@@ -128,6 +128,11 @@ public final class FogManager {
 		gl.glLightfv(GL2.GL_LIGHT1, GL2.GL_DIFFUSE, light1Params, 0);
 	}
 
+	/** Forces the next setFogParams call to reapply the fog range (used when the render distance changes). */
+	public static void invalidateFog() {
+		fogColorRGB = -1;
+	}
+
 	@OriginalMember(owner = "client!mk", name = "a", descriptor = "(II)V")
 	public static void setFogParams(@OriginalArg(0) int color, @OriginalArg(1) int offset) {
 		if (fogColorRGB == color && fogOffset == offset) {

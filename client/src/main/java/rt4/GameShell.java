@@ -198,21 +198,11 @@ public abstract class GameShell extends Applet implements Runnable, FocusListene
 			frameHeight -= insets.bottom + insets.top;
 			frameWidth -= insets.right + insets.left;
 		}
-		if (DisplayMode.getWindowMode() >= 2) {
-			canvasWidth = frameWidth;
-			leftMargin = 0;
-			topMargin = 0;
-			canvasHeight = frameHeight;
-		} else {
-			topMargin = 0;
-			leftMargin = (frameWidth - 765) / 2;
-			canvasHeight = 503;
-			canvasWidth = 765;
-		}
+		rts.DisplaySettings.layout(DisplayMode.getWindowMode() >= 2);
 		if (GlRenderer.enabled) {
 			GlRenderer.setCanvasSize(canvasWidth, canvasHeight);
 		}
-		canvas.setSize(canvasWidth, canvasHeight);
+		canvas.setSize(rts.DisplaySettings.canvasPixelWidth(), rts.DisplaySettings.canvasPixelHeight());
 		if (container == frame) {
 			insets = frame.getInsets();
 			canvas.setLocation(insets.left + leftMargin, topMargin + insets.top);
@@ -229,8 +219,8 @@ public abstract class GameShell extends Applet implements Runnable, FocusListene
 	public static void paintFrameLetterbox() {
 		@Pc(7) int top = topMargin;
 		@Pc(9) int left = leftMargin;
-		@Pc(16) int bottom = frameHeight - canvasHeight - top;
-		@Pc(23) int right = frameWidth - left - canvasWidth;
+		@Pc(16) int bottom = frameHeight - rts.DisplaySettings.canvasPixelHeight() - top;
+		@Pc(23) int right = frameWidth - left - rts.DisplaySettings.canvasPixelWidth();
 		if (left <= 0 && right <= 0 && top <= 0 && bottom <= 0) {
 			return;
 		}
@@ -337,7 +327,7 @@ public abstract class GameShell extends Applet implements Runnable, FocusListene
 		container.setLayout(null);
 		canvas = new GameCanvas(this);
 		container.add(canvas);
-		canvas.setSize(canvasWidth, canvasHeight);
+		canvas.setSize(rts.DisplaySettings.canvasPixelWidth(), rts.DisplaySettings.canvasPixelHeight());
 		canvas.setVisible(true);
 		if (container == frame) {
 			@Pc(66) Insets insets = frame.getInsets();
@@ -508,9 +498,9 @@ public abstract class GameShell extends Applet implements Runnable, FocusListene
 		if (partialRedraws++ > 50) {
 			fullRedraw = true;
 			partialRedraws -= 50;
-			canvas.setSize(canvasWidth, canvasHeight);
+			canvas.setSize(rts.DisplaySettings.canvasPixelWidth(), rts.DisplaySettings.canvasPixelHeight());
 			canvas.setVisible(true);
-			canvasScale = getCurrentDevice().getDefaultConfiguration().getDefaultTransform().getScaleX();
+			rts.DisplaySettings.updateCanvasScale();
 			if (frame != null && fullScreenFrame == null) {
 				@Pc(84) Insets insets = frame.getInsets();
 				canvas.setLocation(insets.left + leftMargin, topMargin + insets.top);

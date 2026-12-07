@@ -252,6 +252,7 @@ public final class client extends GameShell {
 
       System.out.println("Loading config path " + configPath);
       GlobalJsonConfig.load(configPath);
+      rts.DisplaySettings.load();
     } catch (Exception ex) {
       ex.printStackTrace();
     }
@@ -803,6 +804,7 @@ public final class client extends GameShell {
 	@OriginalMember(owner = "client!client", name = "f", descriptor = "(I)V")
 	@Override
 	protected final void mainRedraw() {
+		rts.DisplaySettings.tick();
 		if(DisplayMode.resizableSD && !GlRenderer.enabled){
 			GameShell.fullRedraw = true;
 			InterfaceList.fullRedrawAllInterfaces();

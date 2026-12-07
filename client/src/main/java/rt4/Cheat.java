@@ -109,6 +109,9 @@ public class Cheat {
 
 	@OriginalMember(owner = "client!k", name = "a", descriptor = "(Lclient!na;Z)V")
 	public static void execute(@OriginalArg(0) JagString command) {
+		if (rts.ClientSettingsWindow.handleCommand(command.toString())) {
+			return;
+		}
 		PluginRepository.ProcessCommand(command);
 		// if (LoginManager.staffModLevel >= 2) {
 			@Pc(18) int i;
