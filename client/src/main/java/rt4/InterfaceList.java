@@ -276,6 +276,10 @@ public class InterfaceList {
 
 	@OriginalMember(owner = "client!qj", name = "a", descriptor = "(Lclient!be;BI)Lclient!na;")
 	public static JagString getOp(@OriginalArg(0) Component component, @OriginalArg(2) int opIndex) {
+		@Pc(1) JagString rtsOp = rts.ClientCheats.extraOp(component, opIndex);
+		if (rtsOp != null) {
+			return rtsOp; // RTS fork: testing cheat options
+		}
 		if (!getServerActiveProperties(component).isButtonEnabled(opIndex) && component.onOptionClick == null) {
 			return null;
 		} else if (component.ops == null || component.ops.length <= opIndex || component.ops[opIndex] == null || component.ops[opIndex].trim().length() == 0) {

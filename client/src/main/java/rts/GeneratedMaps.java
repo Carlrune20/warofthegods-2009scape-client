@@ -20,6 +20,8 @@ public final class GeneratedMaps {
 
 	private static final int ACTION_DATA = 0;
 	private static final int ACTION_CLEAR = 1;
+	/** Like ACTION_DATA, but the file is gzip-compressed; it is inflated once all chunks have arrived. */
+	private static final int ACTION_DATA_GZIP = 2;
 	private static final int FILE_TERRAIN = 0;
 	private static final int FILE_LOCS = 1;
 
@@ -46,9 +48,10 @@ public final class GeneratedMaps {
 			regions.clear();
 			return;
 		}
-		if (action != ACTION_DATA) {
+		if (action != ACTION_DATA && action != ACTION_DATA_GZIP) {
 			return;
 		}
+		boolean gzip = action == ACTION_DATA_GZIP;
 		int regionId = buffer.g2();
 		int fileType = buffer.g1();
 		int total = buffer.g4();
@@ -82,6 +85,30 @@ public final class GeneratedMaps {
 		}
 		System.arraycopy(buffer.data, buffer.offset, target, offset, len);
 		buffer.offset += len;
+		if (gzip) {
+			if (fileType == FILE_TERRAIN && region.terrainReceived >= total) {
+				region.terrain = inflate(region.terrain);
+				region.terrainReceived = region.terrain.length;
+			} else if (fileType == FILE_LOCS && region.locsReceived >= total) {
+				region.locs = inflate(region.locs);
+				region.locsReceived = region.locs.length;
+			}
+		}
+	}
+
+	private static byte[] inflate(byte[] gzipped) {
+		try {
+			java.util.zip.GZIPInputStream in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(gzipped));
+			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(gzipped.length * 4);
+			byte[] buf = new byte[8192];
+			int n;
+			while ((n = in.read(buf)) > 0) {
+				out.write(buf, 0, n);
+			}
+			return out.toByteArray();
+		} catch (java.io.IOException e) {
+			throw new RuntimeException("Corrupt generated map file", e);
+		}
 	}
 
 	public static boolean has(int packedRegion) {
