@@ -485,6 +485,7 @@ public class Cs1ScriptRunner {
 							}
 							if (component.clientCode == 1405) {
 								PluginRepository.Draw();
+								rts.RtsHud.draw(componentX, componentY, component.width, component.height);
 								InterfaceList.rectangleDirty[rectangle] = true;
 								InterfaceList.rectangleRedraw[rectangle] = true;
 

@@ -725,6 +725,7 @@ public class InterfaceList {
 						if (component.hasEventHandlers || component.clientCode != 0) {
 							@Pc(399) HookRequest request;
 							if (isHovered && MouseWheel.wheelRotation != 0 && component.onScroll != null) {
+								rts.RtsCamera.wheelConsumed = true;
 								request = new HookRequest();
 								request.cancelOnMouseExit = true;
 								request.source = component;
@@ -1227,6 +1228,7 @@ public class InterfaceList {
 		thumbSize = component.width;
 		if (barX - thumbSize <= mouseX && barY <= mouseY && mouseX < barX + 16 && scrollbarH + barY >= mouseY) {
 			component.scrollY += MouseWheel.wheelRotation * 45;
+			rts.RtsCamera.wheelConsumed = true;
 			redraw(component);
 		}
 	}

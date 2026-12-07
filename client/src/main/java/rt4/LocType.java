@@ -762,6 +762,36 @@ public final class LocType {
 		return copy;
 	}
 
+	/**
+	 * RTS fork: the HD model of this loc for the whole-map renderer, like the GL branch of
+	 * {@link #getStaticEntity} but without uploading it, caching it or making a shadow. Never uploaded,
+	 * so its vertex data can be copied into a batched mesh.
+	 *
+	 * @param heightmap tile corner heights around the loc, used when the loc follows the ground
+	 *                  (hillskew); xFine/yFine are in the same coordinates as the heightmap.
+	 * @return the model, or null if the loc has no model for this shape (or it is not loaded yet).
+	 */
+	public GlModel getBakedModel(int rotation, int shape, int[][] heightmap, int xFine, int baseHeight, int yFine) {
+		GlModel glModel = this.getGlModel(rotation, false, shape);
+		if (glModel == null) {
+			return null;
+		}
+		if (shape == 10 && rotation > 3) {
+			glModel.rotateY(256);
+		}
+		if (this.hillskewType != 0 && heightmap != null) {
+			GlModel copy = glModel.deepCopy(this.hillskewType != 3, this.hillskewType == 0, true, true, true, true, true, true, true);
+			copy.alignToTerrain(this.hillskewType, this.hillskewAmount, glModel, heightmap, null, xFine, baseHeight, yFine);
+			return copy;
+		}
+		return glModel;
+	}
+
+	/** RTS fork: true if this loc's model depends on where it stands (so it can't be shared). */
+	public boolean followsGround() {
+		return this.hillskewType != 0;
+	}
+
 	@OriginalMember(owner = "client!pb", name = "a", descriptor = "(II[[III[[IZLclient!ek;BZI)Lclient!sm;")
 	public LocEntity getStaticEntity(@OriginalArg(0) int rotation, @OriginalArg(1) int tileX, @OriginalArg(2) int[][] heightmap, @OriginalArg(3) int shape, @OriginalArg(4) int tileY, @OriginalArg(5) int[][] overlayHeightmap, @OriginalArg(6) boolean shareLight, @OriginalArg(7) SoftwareIndexedSprite shadowSprite, @OriginalArg(9) boolean castShadow, @OriginalArg(10) int plane) {
 		@Pc(29) long cacheKey;

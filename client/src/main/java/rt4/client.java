@@ -357,6 +357,12 @@ public final class client extends GameShell {
 		if (gameState == state) {
 			return;
 		}
+		if ((gameState == 25 || gameState == 28 || gameState == 30 || gameState == 40) && state != 25 && state != 28 && state != 30 && state != 40) {
+			// Leaving the game (logout): RTS view and chat start fresh next time. Map loads (25, 28)
+			// and reconnects (40) keep them.
+			rts.RtsCamera.reset();
+			rts.RtsInput.chatOpen = false;
+		}
 		if (gameState == 0) {
 			LoadingBarAwt.clear();
 		}

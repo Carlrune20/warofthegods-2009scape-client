@@ -35,7 +35,7 @@ This server is provided by 2009scape for their own internal developments.
 
 ## War of the Gods display options
 
-Open **Client settings** by right-clicking the Options tab, pressing **Ctrl+O**, or typing `::settings`.
+Open **Client settings** by right-clicking the Options tab, pressing **Ctrl+O**, or typing `/settings`.
 Settings are saved to `~/.warofthegods/display.properties`.
 
 - **GUI scale** (100-400%): scales the whole game, HUD and 3D view, in every window mode. 200% suits a 4K screen.
@@ -44,7 +44,48 @@ Settings are saved to `~/.warofthegods/display.properties`.
 - **Render distance** (25-104 tiles, HD only): the client loads a 104x104 tile area around you, so past about
   52 tiles you reach the edge of what is loaded.
 
-Commands: `::guiscale 2` (or `150`), `::stretch [on|off]`, `::rd <tiles>`.
+Commands: `/guiscale 2` (or `150`), `/stretch [on|off]`, `/rd <tiles>`.
+
+## War of the Gods controls
+
+**Chat is toggleable.** Chat starts closed, so letter keys work as keybinds. Press **Enter** to open chat, type,
+and press **Enter** again to send (that closes chat too). **Esc** closes chat without sending. Input boxes the
+server opens (like "Enter amount") open chat by themselves. The bottom left of the game view shows the state.
+
+**Prefixes.** `/command` runs a command (it used to be `::command`). `::message` talks in clan chat (it used to be
+`/message`). `//message` is still global chat.
+
+**Keybinds** (with chat closed):
+
+| Key | Action |
+| --- | --- |
+| V | Toggle RTS view (HD only) |
+| M | Open the world map |
+| B | Game menu: set up teams, start a new game, end the game, surrender |
+| W A S D | Pan the RTS camera (Shift pans faster) |
+| Q / E, Left / Right | Rotate the RTS camera |
+| Up / Down | Tilt the RTS camera, all the way to top-down |
+| Mouse wheel, Page Up / Page Down | Zoom the RTS camera |
+| Space | Jump the RTS camera back to your hero |
+
+In RTS view the camera is free of your hero, and the server sends NPCs around the point the camera looks at
+instead of around your hero (within the 104x104 area the client has loaded).
+
+**Commanding your army** (in RTS view, during a game; `/rts quickgame` starts Saradomin vs Zamorak):
+
+| Input | Action |
+| --- | --- |
+| Left-click a unit or building | Select it (Shift adds to the selection) |
+| Left-drag | Box select (soldiers are preferred over workers) |
+| Right-click the ground | Move there (Ctrl: attack-move, fighting anything on the way) |
+| Right-click an enemy unit, player or building | Attack it |
+| Right-click your own unfinished building, with workers | Help build it |
+| Right-click with only a building selected | Set its rally point |
+| Command bar (bottom of the view) | Workers: pick a building, then left-click to place it (Shift: place several). Buildings: train (Shift: 5) and cancel. Soldiers: attack-move and stop |
+| Esc | Cancel placing or attack-move, close the game menu |
+
+The top left shows your god, resources (or "Deathmatch" while everything is free) and units/housing. Team
+colours ring every unit and outline every building, with health bars when damaged or selected.
 
 ## Deviations
 

@@ -226,7 +226,9 @@ public final class ScriptRunner {
 		}
 		@Pc(59) int savedRenderX;
 		@Pc(57) int savedRenderZ;
-		if (Camera.cameraType == 1) {
+		if (Camera.cameraType == 1 && rts.RtsCamera.active) {
+			rts.RtsCamera.applyRenderPosition();
+		} else if (Camera.cameraType == 1) {
 			savedRenderZ = Camera.yawDrift + (int) Camera.yawTarget & 0x7FF;
 			savedRenderX = (int) Camera.pitchTarget;
 			if (savedRenderX < Camera.maxPitchDistance / 256) {
@@ -312,13 +314,22 @@ public final class ScriptRunner {
 			GlRenderer.clearColorAndDepthBuffers(shakeOffset);
 			MaterialManager.setCameraTransform(Camera.cameraPitch, Camera.renderY, Camera.renderZ, Camera.renderX, Camera.cameraYaw);
 			GlRenderer.animationClock = client.loop;
-			SceneGraph.setPlainTile(Camera.renderX, Camera.renderZ, Camera.renderY, Camera.cameraPitch, Camera.cameraYaw, roofVisibility, roofGroupMaxHeight, roofGroupMinX, roofGroupMaxX, roofGroupMaxZ, roofGroupMinZ, Player.plane + 1, roofCycle, PlayerList.self.xFine >> 7, PlayerList.self.yFine >> 7);
+			// RTS fork: the whole-map renderer draws the baked map around the live scene (RTS view).
+			rts.render.WorldRenderer.tick();
+			boolean drawClassicScene = rts.render.WorldRenderer.classicSceneVisible(Camera.renderX, Camera.renderZ, Camera.renderY);
+			rts.render.WorldRenderer.beforeScene();
+			rts.render.WorldRenderer.drawWorld(Camera.renderX, Camera.renderZ, Camera.renderY);
+			if (drawClassicScene) {
+				SceneGraph.setPlainTile(Camera.renderX, Camera.renderZ, Camera.renderY, Camera.cameraPitch, Camera.cameraYaw, roofVisibility, roofGroupMaxHeight, roofGroupMinX, roofGroupMaxX, roofGroupMaxZ, roofGroupMinZ, Player.plane + 1, roofCycle, PlayerList.self.xFine >> 7, PlayerList.self.yFine >> 7);
+			}
+			rts.render.WorldRenderer.afterScene();
 			glSceneNeedsRender = true;
 			LightingManager.resetActiveLights();
 			MaterialManager.setCameraTransform(0, 0, 0, 0, 0);
 			client.audioLoop();
 			clearSceneScenery();
 			drawOverheads(top, width, left, viewportZoom, height, viewportZoom);
+			rts.game.RtsControls.drawWorldOverlay(top, width, left, height, viewportZoom);
 			MiniMap.renderHeadHints(width, left, height, viewportZoom, viewportZoom, top);
 		} else {
 			SoftwareRaster.fillRect(left, top, width, height, 0);
@@ -326,6 +337,7 @@ public final class ScriptRunner {
 			client.audioLoop();
 			clearSceneScenery();
 			drawOverheads(top, width, left, 256, height, 256);
+			rts.game.RtsControls.drawWorldOverlay(top, width, left, height, 256);
 			MiniMap.renderHeadHints(width, left, height, 256, 256, top);
 		}
 		((Js5GlTextureProvider) Rasteriser.textureProvider).resetAnimatedTextures(Protocol.sceneDelta);
@@ -4052,7 +4064,8 @@ public final class ScriptRunner {
 												if (opcode == 5008) {
 													ssp--;
 													string = stringStack[ssp];
-													if (!string.startsWith(DOUBLE_COLON)) {
+													if (!rts.ChatPrefixes.isCommand(string)) {
+														string = rts.ChatPrefixes.toWireChat(string);
 														if (LoginManager.staffModLevel == 0 && (LoginManager.playerUnderage && !LoginManager.parentalChatConsent || LoginManager.mapQuickChat)) {
 															continue;
 														}
@@ -4177,7 +4190,7 @@ public final class ScriptRunner {
 														Protocol.outboundBuffer.psize1(Protocol.outboundBuffer.offset - c);
 														continue;
 													}
-													Cheat.execute(string);
+													Cheat.execute(rts.ChatPrefixes.toLegacyCommand(string));
 													continue;
 												}
 												if (opcode == 5009) {

@@ -2903,15 +2903,20 @@ public class SceneGraph {
 
 	@OriginalMember(owner = "client!mf", name = "a", descriptor = "(IIIII[[[B[I[I[I[I[IIBII)V")
 	public static void setPlainTile(@OriginalArg(0) int camX, @OriginalArg(1) int camZ, @OriginalArg(2) int camY, @OriginalArg(3) int pitch, @OriginalArg(4) int yaw, @OriginalArg(5) byte[][][] occlusionData, @OriginalArg(6) int[] roofMaxHeight, @OriginalArg(7) int[] roofMinX, @OriginalArg(8) int[] roofMaxX, @OriginalArg(9) int[] roofMaxZ, @OriginalArg(10) int[] roofMinZ, @OriginalArg(11) int occlusionLevel, @OriginalArg(12) byte occlusionFlag, @OriginalArg(13) int entityMinX, @OriginalArg(14) int entityMinY) {
-		if (camX < 0) {
-			camX = 0;
-		} else if (camX >= width * 128) {
-			camX = width * 128 - 1;
+		// RTS fork: the RTS camera can be outside the scene. Only the tile the visibility grid is
+		// centred on is clamped; projections and draw offsets use the real camera position. While the
+		// camera is inside the scene (always, in normal view) this is exactly the original behaviour.
+		@Pc(1) int gridX = camX;
+		@Pc(2) int gridY = camY;
+		if (gridX < 0) {
+			gridX = 0;
+		} else if (gridX >= width * 128) {
+			gridX = width * 128 - 1;
 		}
-		if (camY < 0) {
-			camY = 0;
-		} else if (camY >= length * 128) {
-			camY = length * 128 - 1;
+		if (gridY < 0) {
+			gridY = 0;
+		} else if (gridY >= length * 128) {
+			gridY = length * 128 - 1;
 		}
 		sinPitch = MathUtils.sin[pitch];
 		cosPitch = MathUtils.cos[pitch];
@@ -2920,8 +2925,8 @@ public class SceneGraph {
 		cameraX = camX;
 		cameraZ = camZ;
 		cameraY = camY;
-		cameraTileX = camX / 128;
-		cameraTileY = camY / 128;
+		cameraTileX = gridX / 128;
+		cameraTileY = gridY / 128;
 		LightingManager.visibleMinX = cameraTileX - visibility;
 		if (LightingManager.visibleMinX < 0) {
 			LightingManager.visibleMinX = 0;
@@ -2938,9 +2943,9 @@ public class SceneGraph {
 		if (LightingManager.visibleMaxY > length) {
 			LightingManager.visibleMaxY = length;
 		}
-		@Pc(99) short viewDistance;
+		@Pc(99) int viewDistance;
 		if (GlRenderer.enabled) {
-			viewDistance = (short) GlobalConfig.VIEW_DISTANCE;
+			viewDistance = GlobalConfig.VIEW_DISTANCE;
 		} else {
 			viewDistance = 3500;
 		}
@@ -2948,8 +2953,8 @@ public class SceneGraph {
 		@Pc(113) int vy;
 		for (vx = 0; vx < visibility + visibility + 2; vx++) {
 			for (vy = 0; vy < visibility + visibility + 2; vy++) {
-				@Pc(130) int dx = (vx - visibility << 7) - (cameraX & 0x7F);
-				@Pc(140) int dy = (vy - visibility << 7) - (cameraY & 0x7F);
+				@Pc(130) int dx = (cameraTileX + vx - visibility << 7) - cameraX;
+				@Pc(140) int dy = (cameraTileY + vy - visibility << 7) - cameraY;
 				@Pc(146) int tx = cameraTileX + vx - visibility;
 				@Pc(152) int ty = cameraTileY + vy - visibility;
 				if (tx >= 0 && ty >= 0 && tx < width && ty < length) {
@@ -2976,7 +2981,12 @@ public class SceneGraph {
 		roofGroupMaxX = roofMaxX;
 		roofGroupMaxZ = roofMaxZ;
 		roofGroupMinZ = roofMinZ;
-		buildActiveOccluders();
+		if (rts.RtsCamera.active) {
+			// Occluders assume an eye near the ground; from high up they would hide visible tiles.
+			activeOccluderCount = 0;
+		} else {
+			buildActiveOccluders();
+		}
 		if (underWaterGroundTiles != null) {
 			setUnderwater(true);
 			setShapedTile(camX, camZ, camY, null, 0, (byte) 0, entityMinX, entityMinY);

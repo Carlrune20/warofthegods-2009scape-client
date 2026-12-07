@@ -16,11 +16,11 @@ public class Protocol {
 	@OriginalMember(owner = "client!ag", name = "P", descriptor = "Lclient!i;")
 	public static final Packet outboundBuffer = new Packet(5000);
 	@OriginalMember(owner = "client!eb", name = "p", descriptor = "[I")
-	public static final int[] removedIds = new int[1000];
+	public static final int[] removedIds = new int[4096];
 	@OriginalMember(owner = "client!dh", name = "d", descriptor = "[I")
-	public static final int[] extendedIds = new int[2048];
+	public static final int[] extendedIds = new int[4096];
 	@OriginalMember(owner = "client!ta", name = "z", descriptor = "[I")
-	public static final int[] PACKET_LENGTHS = new int[]{-1, 0, 8, 0, 2, 0, 0, 0, 0, 12, 0, 1, 0, 3, 7, 0, 15, 6, 0, 0, 4, 7, -2, -1, 2, 0, 2, 8, 0, 0, 0, 0, -2, 5, 0, 0, 8, 3, 6, 0, 0, 0, -1, 0, -1, 0, 0, 6, -2, 0, 12, 0, 0, 0, -1, -2, 10, 0, 0, 0, 3, 0, -1, 0, 0, 5, 6, 0, 0, 8, -1, -1, 0, 8, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 6, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 5, 0, 0, -2, 0, 0, 0, 0, 0, 12, 2, 0, -2, -2, 20, 0, 0, 10, 0, 15, 0, -1, 0, 8, -2, 0, 0, 0, 8, 0, 12, 0, 0, 7, 0, 0, 0, 0, 0, -1, -1, 0, 4, 5, 0, 0, 0, 6, 0, 0, 0, 0, 8, 9, 0, 0, 0, 2, -1, 0, -2, 0, 4, 14, 0, 0, 0, 24, 0, -2, 5, 0, 0, 0, 10, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 2, 1, 0, 0, 2, -1, 1, 0, 0, 0, 0, 14, 0, 0, 0, 0, 10, 5, 0, 0, 0, 0, 0, -2, 0, 0, 9, 0, 0, 8, 0, 0, 0, 0, -2, 6, 0, 0, 0, -2, 0, 3, 0, 1, 7, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, -1, 0, 0, -2, 0, 0, 3, 0, 0};
+	public static final int[] PACKET_LENGTHS = new int[]{-1, 0, 8, 0, 2, 0, 0, 0, 0, 12, 0, 1, 0, 3, 7, 0, 15, 6, 0, 0, 4, 7, -2, -1, 2, 0, 2, 8, 0, 0, 0, 0, -2, 5, 0, 0, 8, 3, 6, 0, 0, 0, -1, 0, -1, 0, 0, 6, -2, 0, 12, 0, 0, 0, -1, -2, 10, 0, 0, 0, 3, 0, -1, 0, 0, 5, 6, 0, 0, 8, -1, -1, 0, 8, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 6, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 5, 0, 0, -2, 0, 0, 0, 0, 0, 12, 2, 0, -2, -2, 20, 0, 0, 10, 0, 15, 0, -1, 0, 8, -2, 0, 0, 0, 8, 0, 12, 0, 0, 7, 0, 0, 0, 0, 0, -1, -1, 0, 4, 5, 0, 0, 0, 6, 0, 0, 0, 0, 8, 9, 0, 0, 0, 2, -1, 0, -2, 0, 4, 14, 0, 0, 0, 24, 0, -2, 5, 0, 0, 0, 10, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 2, 1, 0, 0, 2, -1, 1, 0, 0, 0, 0, 14, 0, 0, 0, 0, 10, 5, 0, 0, 0, 0, 0, -2, 0, 0, 9, 0, 0, 8, 0, 0, 0, 0, -2, 6, 0, 0, 0, -2, 0, 3, 0, 1, 7, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, -1, 0, 0, -2, -2, 0, 3, 0, 0};
 	@OriginalMember(owner = "client!tl", name = "f", descriptor = "Lclient!na;")
 	public static final JagString ASSIST = JagString.parse(":assist:");
 	@OriginalMember(owner = "client!pl", name = "f", descriptor = "Lclient!na;")
@@ -957,6 +957,10 @@ public class Protocol {
 			rts.GeneratedMaps.read(inboundBuffer);
 			opcode = -1;
 			return true;
+		} else if (opcode == rts.game.RtsState.OPCODE) {
+			rts.game.RtsState.read(inboundBuffer);
+			opcode = -1;
+			return true;
 		} else if (opcode == ServerProt.VARP_SMALL) {
 			int id = inboundBuffer.g2add();
 			@Pc(137) byte value = inboundBuffer.g1bneg();
@@ -975,6 +979,7 @@ public class Protocol {
 				}
 			}
 			scriptArgs[0] = inboundBuffer.g4();
+			rts.RtsInput.onServerScript((Integer) scriptArgs[0]);
 			setVerifyId(tracknum);
 			@Pc(226) HookRequest request = new HookRequest();
 			request.arguments = scriptArgs;
@@ -2789,6 +2794,10 @@ public class Protocol {
 		@Pc(1508) Component prevTooltip = tooltipComponent;
 		tooltipComponent = null;
 		while (Keyboard.nextKey() && InterfaceList.keyQueueSize < 128) {
+			// RTS fork: with chat closed, letter keys are keybinds instead of chat input.
+			if (!rts.RtsInput.filter(Keyboard.keyCode, Keyboard.keyChar)) {
+				continue;
+			}
 			InterfaceList.keyCodes[InterfaceList.keyQueueSize] = Keyboard.keyCode;
 			InterfaceList.keyChars[InterfaceList.keyQueueSize] = Keyboard.keyChar;
 			InterfaceList.keyQueueSize++;
@@ -2896,6 +2905,8 @@ public class Protocol {
 													InterfaceList.redraw(tooltipComponent);
 												}
 											}
+											rts.RtsCamera.logicTick();
+											rts.game.RtsControls.logicTick();
 											if (Camera.cameraType == 1) {
 												Camera.updatePlayerCamera();
 											} else if (Camera.cameraType == 2) {
@@ -3176,7 +3187,7 @@ public class Protocol {
 	@OriginalMember(owner = "client!dm", name = "a", descriptor = "(B)V")
 	public static void clearAreaNPCs() {
 		inboundBuffer.accessBits();
-		@Pc(13) int npcsInArea = inboundBuffer.gBits(8);
+		@Pc(13) int npcsInArea = inboundBuffer.gBits(rts.RtsProtocol.NPC_COUNT_BITS);
 		@Pc(22) int i;
 		if (NpcList.size > npcsInArea) {
 			for (i = npcsInArea; i < NpcList.size; i++) {
@@ -3262,15 +3273,9 @@ public class Protocol {
 					if (hasExtended == 1) {
 						extendedIds[extendedCount++] = npcIndex;
 					}
-					@Pc(105) int dy = inboundBuffer.gBits(5);
+					@Pc(105) int dy = rts.RtsProtocol.signed(inboundBuffer.gBits(rts.RtsProtocol.NPC_OFFSET_BITS), rts.RtsProtocol.NPC_OFFSET_BITS);
 					npc.setNpcType(NpcTypeList.get(inboundBuffer.gBits(14)));
-					if (dy > 15) {
-						dy -= 32;
-					}
-					@Pc(124) int dx = inboundBuffer.gBits(5);
-					if (dx > 15) {
-						dx -= 32;
-					}
+					@Pc(124) int dx = rts.RtsProtocol.signed(inboundBuffer.gBits(rts.RtsProtocol.NPC_OFFSET_BITS), rts.RtsProtocol.NPC_OFFSET_BITS);
 					npc.setSize(npc.type.size);
 					npc.basTypeId = npc.type.bastypeid;
 					npc.turnSpeed = npc.type.rotationspeed;
@@ -3537,6 +3542,10 @@ public class Protocol {
 	@OriginalMember(owner = "client!ah", name = "b", descriptor = "(I)V")
 	public static void processDefaultAction() {
 		if (InterfaceList.clickedInventoryComponent != null || Cs1ScriptRunner.draggedComponent != null) {
+			return;
+		}
+		// RTS fork: selection, orders, the command bar and the game menu take their clicks first.
+		if (rts.game.RtsControls.onClick()) {
 			return;
 		}
 		@Pc(20) int button = Mouse.clickButton;

@@ -112,6 +112,9 @@ public class Cheat {
 		if (rts.ClientSettingsWindow.handleCommand(command.toString())) {
 			return;
 		}
+		if (rts.RtsCommands.handle(command.toString())) {
+			return;
+		}
 		PluginRepository.ProcessCommand(command);
 		// if (LoginManager.staffModLevel >= 2) {
 			@Pc(18) int i;
