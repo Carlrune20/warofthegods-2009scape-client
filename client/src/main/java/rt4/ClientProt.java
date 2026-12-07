@@ -51,7 +51,7 @@ public class ClientProt {
 		if (component.clientCode > 0) {
 			sendToServer = MiniMenu.handleSpecialButtonAction(component);
 		}
-		if (!sendToServer || !InterfaceList.getServerActiveProperties(component).isButtonEnabled(op - 1)) {
+		if (!sendToServer || !InterfaceList.getServerActiveProperties(component).isButtonEnabled(op - 1) && rts.ClientCheats.extraOp(component, op - 1) == null) {
 			return;
 		}
 		if (op == 1) {
