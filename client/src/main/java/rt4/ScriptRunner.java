@@ -5970,7 +5970,7 @@ public final class ScriptRunner {
 
 	@OriginalMember(owner = "client!gi", name = "a", descriptor = "(ILclient!jl;)V")
 	public static void run(@OriginalArg(1) HookRequest request) {
-		run(200000, request);
+		run(rts.RtsBank.MAX_SCRIPT_CYCLES, request); // RTS fork: was 200000, the bigger bank needs more
 	}
 
 }
