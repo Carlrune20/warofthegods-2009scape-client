@@ -3405,6 +3405,100 @@ public final class GlModel extends Model {
 		}
 	}
 
+	/**
+	 * RTS fork: copies this model's triangles into a batched mesh for the whole-map renderer, offset by
+	 * (dx, dy, dz) in scene units (x, height, y). Colours and normals are exactly what
+	 * {@link #packInterleavedVertexData} would upload, so the batched copy is lit and textured like the
+	 * model drawn on its own.
+	 *
+	 * @return false if the model's vertex data was already released (uploaded models drop it).
+	 */
+	public final boolean exportTo(rts.render.MeshSink sink, int dx, int dy, int dz) {
+		if (this.triangleCount == 0) {
+			return true;
+		}
+		if (this.vertexX == null || this.vertexOffsets == null || this.vertexLookup == null || this.triangleVertexA == null || this.triangleColors == null) {
+			return false;
+		}
+		// Unique (GL) vertex -> source vertex, for positions.
+		int[] uniqueToVertex = new int[this.uniqueVertexCount];
+		for (int v = 0; v < this.vertexCount; v++) {
+			for (int oi = this.vertexOffsets[v]; oi < this.vertexOffsets[v + 1]; oi++) {
+				int u = this.vertexLookup[oi] - 1;
+				if (u == -1) {
+					break;
+				}
+				uniqueToVertex[u] = v;
+			}
+		}
+		boolean hdLighting = Preferences.highDetailLighting && this.normalX != null;
+		float normalScale = this.contrast == 0 ? 0.0F : 3.0F / (float) this.contrast;
+		float normalScaleZero = this.contrast == 0 ? 0.0F : 3.0F / (float) (this.contrast + this.contrast / 2);
+		// Low detail lighting bakes the light into the colour, like packInterleavedVertexData.
+		int lx = (int) FogManager.light0Position[0];
+		int ly = (int) FogManager.light0Position[1];
+		int lz = (int) FogManager.light0Position[2];
+		int lightLength = (int) Math.sqrt(lx * lx + ly * ly + lz * lz);
+		int ambientBase = (int) ((float) this.ambient * 1.3F);
+		int contrastScale = this.contrast * lightLength >> 8;
+		// Colours are per triangle but stored per (unique) vertex; like the GL upload, the last
+		// triangle that touches a vertex decides its colour.
+		int[] vertexColor = new int[this.uniqueVertexCount];
+		int[] corner = new int[3];
+		for (int t = 0; t < this.triangleCount; t++) {
+			short texture = this.triangleTextures == null ? -1 : this.triangleTextures[t];
+			byte alpha = this.triangleAlpha == null ? 0 : this.triangleAlpha[t];
+			int color = this.triangleColors[t];
+			corner[0] = this.triangleVertexA[t];
+			corner[1] = this.triangleVertexB[t];
+			corner[2] = this.triangleVertexC[t];
+			for (int c = 0; c < 3; c++) {
+				int u = corner[c];
+				int lightness = this.ambient;
+				if (!hdLighting) {
+					lightness = ambientBase;
+					if (this.normalX != null && contrastScale != 0) {
+						short magnitude = this.normalMagnitude[u];
+						if (magnitude < 0) {
+							lightness = -magnitude - 1;
+						} else {
+							int dot = lx * this.normalX[u] + ly * this.normalY[u] + lz * this.normalZ[u];
+							lightness = ambientBase + dot / (magnitude == 0 ? contrastScale + contrastScale / 2 : contrastScale * magnitude);
+						}
+						lightness = Math.max(0, Math.min(16384, lightness));
+					}
+				}
+				vertexColor[u] = packColorToRGBA(color, texture, lightness, alpha);
+			}
+		}
+		int base = -1;
+		for (int u = 0; u < this.uniqueVertexCount; u++) {
+			int v = uniqueToVertex[u];
+			float nx = 0.0F;
+			float ny = 0.0F;
+			float nz = 0.0F;
+			if (hdLighting) {
+				short magnitude = this.normalMagnitude[u];
+				float scale = magnitude == 0 ? normalScaleZero : normalScale / (float) Math.abs(magnitude);
+				nx = (float) this.normalX[u] * scale;
+				ny = (float) this.normalY[u] * scale;
+				nz = (float) this.normalZ[u] * scale;
+			}
+			float vs = this.vertexS == null ? 0.0F : this.vertexS[u];
+			float vt = this.vertexT == null ? 0.0F : this.vertexT[u];
+			int index = sink.vertex(this.vertexX[v] + dx, this.vertexY[v] + dy, this.vertexZ[v] + dz, vertexColor[u], nx, ny, nz, vs, vt);
+			if (u == 0) {
+				base = index;
+			}
+		}
+		for (int t = 0; t < this.triangleCount; t++) {
+			short texture = this.triangleTextures == null ? -1 : this.triangleTextures[t];
+			boolean transparent = this.triangleAlpha != null && this.triangleAlpha[t] != 0;
+			sink.triangle(texture == -1 ? -1 : texture & 0xFFFF, transparent, base + this.triangleVertexA[t], base + this.triangleVertexB[t], base + this.triangleVertexC[t]);
+		}
+		return true;
+	}
+
 	@OriginalMember(owner = "client!td", name = "f", descriptor = "()V")
 	@Override
 	protected final void resetAfterAnimation() {

@@ -314,7 +314,15 @@ public final class ScriptRunner {
 			GlRenderer.clearColorAndDepthBuffers(shakeOffset);
 			MaterialManager.setCameraTransform(Camera.cameraPitch, Camera.renderY, Camera.renderZ, Camera.renderX, Camera.cameraYaw);
 			GlRenderer.animationClock = client.loop;
-			SceneGraph.setPlainTile(Camera.renderX, Camera.renderZ, Camera.renderY, Camera.cameraPitch, Camera.cameraYaw, roofVisibility, roofGroupMaxHeight, roofGroupMinX, roofGroupMaxX, roofGroupMaxZ, roofGroupMinZ, Player.plane + 1, roofCycle, PlayerList.self.xFine >> 7, PlayerList.self.yFine >> 7);
+			// RTS fork: the whole-map renderer draws the baked map around the live scene (RTS view).
+			rts.render.WorldRenderer.tick();
+			boolean drawClassicScene = rts.render.WorldRenderer.classicSceneVisible(Camera.renderX, Camera.renderZ, Camera.renderY);
+			rts.render.WorldRenderer.beforeScene();
+			rts.render.WorldRenderer.drawWorld(Camera.renderX, Camera.renderZ, Camera.renderY);
+			if (drawClassicScene) {
+				SceneGraph.setPlainTile(Camera.renderX, Camera.renderZ, Camera.renderY, Camera.cameraPitch, Camera.cameraYaw, roofVisibility, roofGroupMaxHeight, roofGroupMinX, roofGroupMaxX, roofGroupMaxZ, roofGroupMinZ, Player.plane + 1, roofCycle, PlayerList.self.xFine >> 7, PlayerList.self.yFine >> 7);
+			}
+			rts.render.WorldRenderer.afterScene();
 			glSceneNeedsRender = true;
 			LightingManager.resetActiveLights();
 			MaterialManager.setCameraTransform(0, 0, 0, 0, 0);

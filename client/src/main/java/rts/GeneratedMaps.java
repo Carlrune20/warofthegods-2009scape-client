@@ -38,6 +38,9 @@ public final class GeneratedMaps {
 
 	private static final Map<Integer, Region> regions = new HashMap<Integer, Region>();
 
+	/** Bumped whenever the set of complete regions changes, so the whole-map renderer knows to rebuild. */
+	public static int version = 0;
+
 	private GeneratedMaps() {
 	}
 
@@ -46,6 +49,7 @@ public final class GeneratedMaps {
 		int action = buffer.g1();
 		if (action == ACTION_CLEAR) {
 			regions.clear();
+			version++;
 			return;
 		}
 		if (action != ACTION_DATA && action != ACTION_DATA_GZIP) {
@@ -83,6 +87,7 @@ public final class GeneratedMaps {
 			buffer.offset += len;
 			return;
 		}
+		boolean wasComplete = region.complete();
 		System.arraycopy(buffer.data, buffer.offset, target, offset, len);
 		buffer.offset += len;
 		if (gzip) {
@@ -94,6 +99,20 @@ public final class GeneratedMaps {
 				region.locsReceived = region.locs.length;
 			}
 		}
+		if (!wasComplete && region.complete()) {
+			version++;
+		}
+	}
+
+	/** Packed ids (x << 8 | y) of every fully received region. */
+	public static java.util.List<Integer> completeRegions() {
+		java.util.List<Integer> ids = new java.util.ArrayList<Integer>();
+		for (Map.Entry<Integer, Region> e : regions.entrySet()) {
+			if (e.getValue().complete()) {
+				ids.add(e.getKey());
+			}
+		}
+		return ids;
 	}
 
 	private static byte[] inflate(byte[] gzipped) {

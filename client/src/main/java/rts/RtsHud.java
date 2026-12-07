@@ -22,6 +22,10 @@ public final class RtsHud {
 		int left = x + 6;
 		int bottom = y + height - 6;
 		Fonts.p12Full.renderLeft(RtsInput.chatOpen ? CHAT_OPEN : CHAT_CLOSED, left, bottom, RtsInput.chatOpen ? WHITE : YELLOW, 0);
+		String status = rts.render.WorldRenderer.status();
+		if (status != null) {
+			Fonts.p12Full.renderLeft(JagString.of(status), left, bottom - 30, WHITE, 0);
+		}
 		if (RtsCamera.active) {
 			JagString line = JagString.of("RTS view (V to leave)  " + RtsCamera.focusTileX() + ", " + RtsCamera.focusTileY());
 			Fonts.p12Full.renderLeft(line, left, bottom - 15, YELLOW, 0);
