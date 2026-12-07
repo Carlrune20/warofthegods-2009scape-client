@@ -26,6 +26,7 @@ public class InvTypeList {
 		if (data != null) {
 			invType.decode(new Buffer(data));
 		}
+		invType.size = rts.RtsBank.invSize(id, invType.size); // RTS fork: bigger bank
 		types.put(invType, id);
 		return invType;
 	}

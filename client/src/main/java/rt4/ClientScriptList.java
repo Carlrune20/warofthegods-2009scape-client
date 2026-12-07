@@ -60,6 +60,7 @@ public class ClientScriptList {
 			}
 			script.opcodes[i++] = cases;
 		}
+		rts.RtsBank.patchScript(id, script); // RTS fork: bigger bank
 		scripts.put(script, id);
 		return script;
 	}
