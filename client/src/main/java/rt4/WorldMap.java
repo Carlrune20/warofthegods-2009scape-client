@@ -117,8 +117,10 @@ public class WorldMap {
 			return;
 		}
 
+		// RTS: a generated match map has no archive group; its files are built from the streamed regions.
+		boolean generated = rts.GeneratedWorldMap.isGenerated(currentMap);
 		if (loadPercentage < 10) {
-			if (!MapList.archive.isGroupReady(currentMap.group)) {
+			if (!generated && !MapList.archive.isGroupReady(currentMap.group)) {
 				loadPercentage = client.js5Archive23.getPercentageComplete(currentMap.group) / 10;
 				return;
 			}
@@ -181,25 +183,25 @@ public class WorldMap {
 			loadOverlayColors(hueJitter, lightJitter);
 			loadPercentage = 20;
 		} else if (loadPercentage == 20) {
-			readUnderlay(new Buffer(MapList.archive.fetchFile(UNDERLAY, currentMap.group)));
+			readUnderlay(generated ? rts.GeneratedWorldMap.underlay(currentMap) : new Buffer(MapList.archive.fetchFile(UNDERLAY, currentMap.group)));
 			loadPercentage = 30;
 			ClientProt.ping(true);
 			GameShell.resetTimer();
 		} else if (loadPercentage == 30) {
-			readOverlay(new Buffer(MapList.archive.fetchFile(OVERLAY, currentMap.group)));
+			readOverlay(generated ? rts.GeneratedWorldMap.overlay(currentMap) : new Buffer(MapList.archive.fetchFile(OVERLAY, currentMap.group)));
 			loadPercentage = 40;
 			GameShell.resetTimer();
 		} else if (loadPercentage == 40) {
-			readOverlay2(new Buffer(MapList.archive.fetchFile(OVERLAY2, currentMap.group)));
+			readOverlay2(generated ? rts.GeneratedWorldMap.overlay2(currentMap) : new Buffer(MapList.archive.fetchFile(OVERLAY2, currentMap.group)));
 			loadPercentage = 50;
 			GameShell.resetTimer();
 		} else if (loadPercentage == 50) {
-			readLocs(new Buffer(MapList.archive.fetchFile(LOC, currentMap.group)));
+			readLocs(generated ? rts.GeneratedWorldMap.locs(currentMap) : new Buffer(MapList.archive.fetchFile(LOC, currentMap.group)));
 			loadPercentage = 60;
 			ClientProt.ping(true);
 			GameShell.resetTimer();
 		} else if (loadPercentage == 60) {
-			if (MapList.archive.isGroupNameValid(JagString.concatenate(new JagString[]{currentMap.group, LABELS}))) {
+			if (!generated && MapList.archive.isGroupNameValid(JagString.concatenate(new JagString[]{currentMap.group, LABELS}))) {
 				if (!MapList.archive.isGroupReady(JagString.concatenate(new JagString[]{currentMap.group, LABELS}))) {
 					return;
 				}
@@ -948,6 +950,14 @@ public class WorldMap {
 
 	@OriginalMember(owner = "client!kf", name = "a", descriptor = "(Lclient!na;I)V")
 	public static void setMapByName(@OriginalArg(0) JagString name) {
+		// RTS: on a generated match map, always show that map's own world map.
+		if (PlayerList.self != null) {
+			Map generatedMap = rts.GeneratedWorldMap.mapAt((PlayerList.self.xFine >> 7) + Camera.originX, (PlayerList.self.yFine >> 7) + Camera.originY);
+			if (generatedMap != null) {
+				currentMap = generatedMap;
+				return;
+			}
+		}
 		for (@Pc(15) Map map = (Map) MapList.maps.head(); map != null; map = (Map) MapList.maps.next()) {
 			if (map.group.strEquals(name)) {
 				currentMap = map;
