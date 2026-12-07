@@ -357,6 +357,11 @@ public final class client extends GameShell {
 		if (gameState == state) {
 			return;
 		}
+		if (gameState == 30) {
+			// Leaving the game (logout, reconnect): RTS view and chat start fresh next time.
+			rts.RtsCamera.reset();
+			rts.RtsInput.chatOpen = false;
+		}
 		if (gameState == 0) {
 			LoadingBarAwt.clear();
 		}

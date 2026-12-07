@@ -1,0 +1,123 @@
+package rts;
+
+import rt4.InterfaceList;
+import rt4.Keyboard;
+import rt4.Protocol;
+import rt4.client;
+
+/**
+ * Toggleable chat and keybinds.
+ *
+ * <p>In the 2009 client every key goes to the chat box. Here chat starts closed: letter keys are
+ * keybinds, and Enter opens chat. While chat is open, keys type as usual; Enter sends the line and
+ * closes chat again, Escape closes it without sending.
+ *
+ * <p>Keybinds (chat closed): V toggles RTS view, M opens the world map, B is reserved for "new game".
+ * WASD, Q/E and Space move the RTS camera; they are read from the held-key state in {@link RtsCamera}.
+ *
+ * <p>Input boxes the server opens ("Enter amount", names, long text) open chat by themselves so you
+ * can type straight away. Input boxes that interfaces open on their own (like "Add friend") need
+ * Enter first.
+ */
+public final class RtsInput {
+
+	/** True while keys go to the chat box. */
+	public static volatile boolean chatOpen = false;
+
+	/** Swallow the newline character AWT sends right after the Enter that opened chat. */
+	private static boolean swallowNewline = false;
+
+	private RtsInput() {
+	}
+
+	/**
+	 * Called for every queued key before interfaces see it. {@code code} is a client key code or -1,
+	 * {@code ch} a typed character or -1 (AWT sends a press and a typed event separately).
+	 *
+	 * @return true to pass the key to interfaces (chat box), false to swallow it.
+	 */
+	public static boolean filter(int code, int ch) {
+		if (client.gameState != 30) {
+			return true;
+		}
+		if (chatOpen) {
+			if (swallowNewline && (ch == '\n' || ch == '\r')) {
+				swallowNewline = false;
+				return false;
+			}
+			swallowNewline = false;
+			if (code == Keyboard.KEY_ENTER) {
+				// Let the chat box send the line, then close.
+				chatOpen = false;
+				return true;
+			}
+			if (code == RtsCamera.KEY_ESCAPE) {
+				chatOpen = false;
+				return false;
+			}
+			return true;
+		}
+		if (code == Keyboard.KEY_ENTER) {
+			chatOpen = true;
+			swallowNewline = true;
+			return false;
+		}
+		if (ch >= 0) {
+			// Typed characters only ever feed text boxes.
+			return false;
+		}
+		if (code < 0) {
+			return true;
+		}
+		if (keybind(code)) {
+			return false;
+		}
+		// Keys that would edit the chat line, and letters/digits/punctuation, stay out of the chat box.
+		return !isTextKey(code);
+	}
+
+	private static boolean keybind(int code) {
+		if (Keyboard.pressedKeys[Keyboard.KEY_CTRL] || Keyboard.pressedKeys[Keyboard.KEY_ALT]) {
+			return false;
+		}
+		switch (code) {
+			case RtsCamera.KEY_V:
+				RtsCamera.toggle();
+				return true;
+			case RtsCamera.KEY_M:
+				openWorldMap();
+				return true;
+			case RtsCamera.KEY_B:
+				// Reserved: new game.
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	private static boolean isTextKey(int code) {
+		return code == Keyboard.KEY_BACK_SPACE
+			|| code == RtsCamera.KEY_SPACE
+			|| code == 101 // Delete
+			|| code >= 16 && code <= 74; // digits, letters and punctuation
+	}
+
+	/**
+	 * Server input boxes are client scripts 107 (private message), 108 (number), 109 (short text)
+	 * and 110 (long text). They are typed in the chat box, so open it.
+	 */
+	public static void onServerScript(int scriptId) {
+		if (scriptId >= 107 && scriptId <= 110) {
+			chatOpen = true;
+			swallowNewline = false;
+		}
+	}
+
+	/** Clicks the world map button: 548:66 in fixed mode, 746:110 in resizable mode. */
+	private static void openWorldMap() {
+		int hash = InterfaceList.topLevelInterface == 746 ? (746 << 16 | 110) : (548 << 16 | 66);
+		Protocol.outboundBuffer.p1isaac(155);
+		Protocol.outboundBuffer.p4(hash);
+		Protocol.outboundBuffer.p2(-1);
+	}
+}

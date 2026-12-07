@@ -533,6 +533,10 @@ public abstract class GameShell extends Applet implements Runnable, FocusListene
 	}
 
 	public void mainInputLoop() {
+		if (rts.RtsCamera.active) {
+			rts.RtsCamera.frame();
+			return;
+		}
 		if (Keyboard.pressedKeys[Keyboard.KEY_UP] || Keyboard.pressedKeys[Keyboard.KEY_DOWN] || Keyboard.pressedKeys[Keyboard.KEY_LEFT] || Keyboard.pressedKeys[Keyboard.KEY_RIGHT]) {
 			double vertical = calcRenderDelta(18.0d);
 			if (Keyboard.pressedKeys[Keyboard.KEY_UP]) {

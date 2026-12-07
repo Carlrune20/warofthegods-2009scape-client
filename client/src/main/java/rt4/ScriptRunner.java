@@ -226,7 +226,9 @@ public final class ScriptRunner {
 		}
 		@Pc(59) int savedRenderX;
 		@Pc(57) int savedRenderZ;
-		if (Camera.cameraType == 1) {
+		if (Camera.cameraType == 1 && rts.RtsCamera.active) {
+			rts.RtsCamera.applyRenderPosition();
+		} else if (Camera.cameraType == 1) {
 			savedRenderZ = Camera.yawDrift + (int) Camera.yawTarget & 0x7FF;
 			savedRenderX = (int) Camera.pitchTarget;
 			if (savedRenderX < Camera.maxPitchDistance / 256) {
@@ -4052,7 +4054,8 @@ public final class ScriptRunner {
 												if (opcode == 5008) {
 													ssp--;
 													string = stringStack[ssp];
-													if (!string.startsWith(DOUBLE_COLON)) {
+													if (!rts.ChatPrefixes.isCommand(string)) {
+														string = rts.ChatPrefixes.toWireChat(string);
 														if (LoginManager.staffModLevel == 0 && (LoginManager.playerUnderage && !LoginManager.parentalChatConsent || LoginManager.mapQuickChat)) {
 															continue;
 														}
@@ -4177,7 +4180,7 @@ public final class ScriptRunner {
 														Protocol.outboundBuffer.psize1(Protocol.outboundBuffer.offset - c);
 														continue;
 													}
-													Cheat.execute(string);
+													Cheat.execute(rts.ChatPrefixes.toLegacyCommand(string));
 													continue;
 												}
 												if (opcode == 5009) {
