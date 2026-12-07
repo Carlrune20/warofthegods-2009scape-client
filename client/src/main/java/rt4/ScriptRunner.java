@@ -1004,6 +1004,12 @@ public final class ScriptRunner {
 	@OriginalMember(owner = "client!ok", name = "a", descriptor = "(IIB)Lclient!ce;")
 	public static SecondaryLinkedList findMapsAtCoordinate(@OriginalArg(0) int displayX, @OriginalArg(1) int displayY) {
 		@Pc(9) SecondaryLinkedList result = new SecondaryLinkedList();
+		// RTS: a generated match map is not in the archive's map list.
+		Map generated = rts.GeneratedWorldMap.mapAt(displayX, displayY);
+		if (generated != null) {
+			result.addTail(generated);
+			return result;
+		}
 		for (@Pc(14) Map map = (Map) MapList.maps.head(); map != null; map = (Map) MapList.maps.next()) {
 			if (map.valid && map.containsDisplayCoordinate(displayY, displayX)) {
 				result.addTail(map);

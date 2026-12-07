@@ -31,6 +31,10 @@ public class MapList {
 
 	@OriginalMember(owner = "client!jk", name = "a", descriptor = "(ILclient!na;)Lclient!bn;")
 	public static Map get(@OriginalArg(1) JagString name) {
+		// RTS: the generated match map is not in the archive's map list.
+		if (name != null && name.strEquals(rts.GeneratedWorldMap.GROUP)) {
+			return rts.GeneratedWorldMap.current();
+		}
 		for (@Pc(15) Map map = (Map) maps.head(); map != null; map = (Map) maps.next()) {
 			if (map.group.strEquals(name)) {
 				return map;
@@ -41,6 +45,11 @@ public class MapList {
 
 	@OriginalMember(owner = "client!ce", name = "a", descriptor = "(IBI)Lclient!bn;")
 	public static Map getContainingSource(@OriginalArg(0) int displayX, @OriginalArg(2) int displayY) {
+		// RTS: tiles on a generated match map belong to that map's own world map.
+		Map generated = rts.GeneratedWorldMap.mapAt(displayX, displayY);
+		if (generated != null) {
+			return generated;
+		}
 		for (@Pc(10) Map map = (Map) maps.head(); map != null; map = (Map) maps.next()) {
 			if (map.valid && map.containsDisplayCoordinate(displayY, displayX)) {
 				return map;

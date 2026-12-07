@@ -116,6 +116,18 @@ public final class GeneratedMaps {
 		return region != null && region.complete();
 	}
 
+	/** The decoded terrain file of a fully received generated region, or null. */
+	public static byte[] terrain(int packedRegion) {
+		Region region = regions.get(packedRegion);
+		return region != null && region.complete() ? region.terrain : null;
+	}
+
+	/** The decoded location file of a fully received generated region, or null. */
+	public static byte[] locs(int packedRegion) {
+		Region region = regions.get(packedRegion);
+		return region != null && region.complete() ? region.locs : null;
+	}
+
 	/**
 	 * If region slot {@code id} of the map being built is a generated region, fills its terrain and
 	 * location buffers from memory and returns true, so the caller skips the JS5 fetch.
