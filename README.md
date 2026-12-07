@@ -33,6 +33,19 @@ cd RT4-Client
 You will be connected to a test server automatically.  
 This server is provided by 2009scape for their own internal developments.
 
+## War of the Gods display options
+
+Open **Client settings** by right-clicking the Options tab, pressing **Ctrl+O**, or typing `::settings`.
+Settings are saved to `~/.warofthegods/display.properties`.
+
+- **GUI scale** (100-400%): scales the whole game, HUD and 3D view, in every window mode. 200% suits a 4K screen.
+  Resizable mode keeps at least the 765x503 fixed layout, so the scale is capped on small windows.
+- **Stretched fixed mode**: fixed mode fills the window, keeping its aspect ratio.
+- **Render distance** (25-104 tiles, HD only): the client loads a 104x104 tile area around you, so past about
+  52 tiles you reach the edge of what is loaded.
+
+Commands: `::guiscale 2` (or `150`), `::stretch [on|off]`, `::rd <tiles>`.
+
 ## Deviations
 
 Configurable:

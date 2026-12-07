@@ -1450,6 +1450,7 @@ public class LoginManager {
 		}
 		if (!Cs1ScriptRunner.isMenuOpen) {
 			PluginRepository.OnMiniMenuCreate();
+			rts.ClientSettingsWindow.addMenuEntry();
 		}
 		MiniMenu.sort();
 		if (Cs1ScriptRunner.isMenuOpen) {
