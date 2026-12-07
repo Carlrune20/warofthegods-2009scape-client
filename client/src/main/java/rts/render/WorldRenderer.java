@@ -5,6 +5,7 @@ import rt4.Camera;
 import rt4.GlCleaner;
 import rt4.GlRenderer;
 import rt4.Preferences;
+import rt4.client;
 import rts.GeneratedMaps;
 import rts.RtsCamera;
 
@@ -57,6 +58,10 @@ public final class WorldRenderer {
 	private static int nextBake;
 
 	private static int builtVersion = -1;
+	/** A map arrives one region at a time; wait until it stops changing before decoding it all. */
+	private static final long SETTLE_NANOS = 1_000_000_000L;
+	private static int seenVersion = -1;
+	private static long seenVersionAt;
 	private static int builtContext = -1;
 	private static boolean builtHdLighting;
 	private static long triangles;
@@ -128,10 +133,20 @@ public final class WorldRenderer {
 		if (!GlRenderer.enabled || !enabled) {
 			return;
 		}
-		if (builtVersion != GeneratedMaps.version || builtContext != GlCleaner.contextId || builtHdLighting != Preferences.highDetailLighting) {
+		int version = GeneratedMaps.version;
+		if (version != seenVersion) {
+			seenVersion = version;
+			seenVersionAt = System.nanoTime();
+		}
+		boolean mapSettled = System.nanoTime() - seenVersionAt >= SETTLE_NANOS;
+		if (builtVersion != version && mapSettled || builtContext != GlCleaner.contextId || builtHdLighting != Preferences.highDetailLighting) {
 			rebuild();
 		}
 		if (world == null || bakedCount >= regionCount) {
+			return;
+		}
+		if (client.gameState != 30) {
+			// Let the live scene finish loading first: it needs the cache downloads more.
 			return;
 		}
 		long start = System.nanoTime();

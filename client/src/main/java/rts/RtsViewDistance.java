@@ -10,7 +10,7 @@ import rt4.SceneGraph;
  * and tile culling distance follow the zoom, and the scene's visibility grid covers the whole
  * 104x104 scene. Leaving RTS view puts the player's render distance setting back.
  */
-final class RtsViewDistance {
+public final class RtsViewDistance {
 
 	/** Whole scene: the grid is centred on a tile inside the scene, so 104 always reaches every tile. */
 	private static final int RTS_VISIBILITY = 104;
@@ -51,6 +51,19 @@ final class RtsViewDistance {
 		// Fog only at the very edge, so the map reads clearly from above.
 		GlobalConfig.VIEW_FADE_DISTANCE = 2048.0f;
 		FogManager.invalidateFog();
+	}
+
+	/**
+	 * Reference distance for {@link GlRenderer#setDepthLayer}. Depth layers keep ground behind the
+	 * objects standing on it. The client tunes them for eyes about 3000 units away; much further away
+	 * their order flips (ground ends up in front of trees), which RTS zoom easily reaches. In RTS view
+	 * the reference grows with the far plane, so the order holds for everything that is drawn.
+	 */
+	public static float depthReference() {
+		if (!RtsCamera.active) {
+			return 3000.0F;
+		}
+		return Math.max(3000.0F, GlobalConfig.VIEW_DISTANCE * 0.5F);
 	}
 
 	private static void setVisibility(int visibility) {

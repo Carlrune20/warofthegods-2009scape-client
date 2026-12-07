@@ -72,7 +72,8 @@ public final class RtsInput {
 		if (keybind(code)) {
 			return false;
 		}
-		// Keys that would edit the chat line, and letters/digits/punctuation, stay out of the chat box.
+		// Keys that would edit the chat line or recall chat history stay out of the chat box. The camera
+		// reads arrow and Page keys from the held-key state, so it still gets them.
 		return !isTextKey(code);
 	}
 
@@ -98,8 +99,8 @@ public final class RtsInput {
 	private static boolean isTextKey(int code) {
 		return code == Keyboard.KEY_BACK_SPACE
 			|| code == RtsCamera.KEY_SPACE
-			|| code == 101 // Delete
-			|| code >= 16 && code <= 74; // digits, letters and punctuation
+			|| code >= 16 && code <= 74 // digits, letters and punctuation
+			|| code >= 96 && code <= 105; // arrows, Insert, Delete, Home, End, Page Up/Down (chat history and cursor)
 	}
 
 	/**

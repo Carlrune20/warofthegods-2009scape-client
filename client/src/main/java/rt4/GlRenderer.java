@@ -327,7 +327,9 @@ public final class GlRenderer {
 
 	@OriginalMember(owner = "client!tf", name = "a", descriptor = "(F)V")
 	public static void setDepthLayer(@OriginalArg(0) float layer) {
-		setDepthBias(3000.0F, layer * 1.5F);
+		// RTS view: the reference distance follows the zoom (3000 otherwise, as before).
+		float reference = rts.RtsViewDistance.depthReference();
+		setDepthBias(reference, layer * 1.5F * reference / 3000.0F);
 	}
 
 	@OriginalMember(owner = "client!tf", name = "h", descriptor = "()V")
