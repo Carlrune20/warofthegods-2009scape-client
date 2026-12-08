@@ -126,6 +126,14 @@ public final class RtsOrders {
 		}
 	}
 
+	/** Starts research {@code research} at a building, or with {@link RtsState#NONE} cancels the research under way there. */
+	public static void research(int buildingId, int research) {
+		int body = start(11);
+		Protocol.outboundBuffer.p2(buildingId);
+		Protocol.outboundBuffer.p1(research);
+		end(body);
+	}
+
 	public static void requestLobby() {
 		int body = start(9);
 		end(body);
