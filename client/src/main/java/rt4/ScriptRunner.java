@@ -1396,7 +1396,9 @@ public final class ScriptRunner {
 		if (roofVisibilityActive) {
 			API.ApplyRoofVisibilityRequests();
 		}
-		if (Camera.cameraPitch >= 310) {
+		// RTS view: the camera can be far outside the scene, and the camera-to-hero roof trace below
+		// would walk off the tile arrays.
+		if (Camera.cameraPitch >= 310 || rts.RtsCamera.active) {
 			return;
 		}
 		@Pc(135) int playerTileY = PlayerList.self.yFine >> 7;

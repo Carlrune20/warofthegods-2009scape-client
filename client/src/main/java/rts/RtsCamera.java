@@ -41,6 +41,9 @@ public final class RtsCamera {
 	/** Straight down. */
 	public static final int MAX_PITCH = 512;
 	public static final int MIN_ZOOM = 500;
+	/** Start angle (2048 units per turn): 45 degrees round, about 35 degrees down, like an isometric view. */
+	public static final int ISO_YAW = 256;
+	public static final int ISO_PITCH = 200;
 	/** Furthest zoom when only the 104x104 scene is drawn. */
 	public static final int MAX_ZOOM_SCENE = 9000;
 	/** Furthest zoom with the whole-map renderer. */
@@ -90,8 +93,9 @@ public final class RtsCamera {
 		originX = Camera.originX;
 		originY = Camera.originY;
 		focusZ = groundHeight(focusX, focusY);
-		yaw = Camera.yawTarget;
-		pitch = Math.max(pitch, 400);
+		// Always start at the isometric angle: turned 45 degrees, looking down about 35 degrees.
+		yaw = ISO_YAW;
+		pitch = ISO_PITCH;
 		zoomTarget = zoom = Math.max(MIN_ZOOM, Math.min(zoom, maxZoom()));
 		lastFrameNanos = System.nanoTime();
 		active = true;
