@@ -26,14 +26,15 @@ import java.util.Map;
  *   the box holds no units), Shift adds. Double-click a building to select all your buildings of that kind.</li>
  *   <li>Control groups: Ctrl+digit makes the selection group 0-9, Shift+digit adds to it, the digit selects it,
  *   pressing it twice centres the camera on it. Groups hold units and buildings.</li>
- *   <li>Right-click: attack the enemy unit, player or building under the mouse; send workers to build or
- *   help with one of your sites; otherwise move there (Ctrl: attack-move). Every selected building gets its
- *   rally point set where you right-click on the ground, so a control group of buildings rallies at once.
- *   With only buildings selected, right-clicking one of your units that is in a control group makes the
- *   buildings rally to that group: each new unit they train joins the group and walks over to it.</li>
+ *   <li>Right-click: soldiers attack the enemy unit, player or building under the mouse, otherwise move there
+ *   (Ctrl: attack-move). Workers hunt the animal, chop the tree or mine the rock under the mouse, build, repair,
+ *   farm or drop off at one of your buildings, otherwise walk there. Every selected building gets its rally point
+ *   set where you right-click on the ground, so a control group of buildings rallies at once. With only
+ *   buildings selected, right-clicking one of your units that is in a control group makes the buildings rally to
+ *   that group: each new unit they train joins the group and walks over to it.</li>
  *   <li>The command bar: workers get build buttons, soldiers get stop and attack-move, selected buildings get
  *   one train button per unit kind they make, which queues one unit (Shift: five) at whichever of them has the
- *   shortest queue, plus cancel and clear rally.</li>
+ *   shortest queue, plus cancel and clear rally; a town center gets the next age, a tower its research.</li>
  *   <li>Placing: a footprint follows the mouse (green where it fits as far as the client knows, red where it
  *   overlaps a building); left-click places it, Shift-click places and keeps placing, right-click or Escape
  *   cancels.</li>
@@ -573,29 +574,33 @@ public final class RtsControls {
 			}
 			return;
 		}
-		int enemy = npcAt(mx, my, false);
-		if (enemy >= 0 && !army.isEmpty()) {
-			RtsOrders.attackEntity(army, false, enemy);
-			return;
-		}
-		int player = playerAt(mx, my);
-		if (player >= 0 && !army.isEmpty()) {
-			RtsOrders.attackEntity(army, true, player);
-			return;
-		}
+		int npc = npcAt(mx, my, false);
+		// An NPC that is no team's unit is a wild animal (or monster): workers hunt it.
+		boolean wild = npc >= 0 && RtsState.units.get(npc) == null;
+		int player = npc >= 0 ? -1 : playerAt(mx, my);
 		RtsState.Building b = hoverTileX >= 0 ? RtsState.buildingAt(hoverTileX, hoverTileY) : null;
-		if (b != null) {
-			if (b.team != RtsState.myTeam && !army.isEmpty()) {
+		boolean ground = npc < 0 && player < 0 && b == null && hoverTileX >= 0;
+		if (!army.isEmpty()) {
+			if (npc >= 0) {
+				RtsOrders.attackEntity(army, false, npc);
+			} else if (player >= 0) {
+				RtsOrders.attackEntity(army, true, player);
+			} else if (b != null && b.team != RtsState.myTeam) {
 				RtsOrders.building(army, b.id);
-				return;
-			}
-			if (b.team == RtsState.myTeam && b.progress < 100 && !workers.isEmpty()) {
-				RtsOrders.building(workers, b.id);
-				return;
+			} else if (hoverTileX >= 0) {
+				RtsOrders.move(army, hoverTileX, hoverTileY, Keyboard.pressedKeys[Keyboard.KEY_CTRL]);
 			}
 		}
-		if (hoverTileX >= 0) {
-			RtsOrders.move(selected, hoverTileX, hoverTileY, Keyboard.pressedKeys[Keyboard.KEY_CTRL]);
+		if (!workers.isEmpty()) {
+			if (b != null && b.team == RtsState.myTeam) {
+				// Build it, repair it, farm it, or bring it what they carry.
+				RtsOrders.building(workers, b.id);
+			} else if (wild || hoverTileX >= 0) {
+				// The server decides: hunt the animal, carve a carcass, chop the tree, mine the rock, or just walk there.
+				RtsOrders.work(workers, hoverTileX, hoverTileY, wild ? npc : -1);
+			}
+		}
+		if (ground) {
 			// Buildings grouped with the army rally where the army goes, so reinforcements follow it (unless
 			// they already rally to a control group).
 			rally(true);
@@ -938,7 +943,7 @@ public final class RtsControls {
 		if (RtsState.myTeam != RtsState.NONE && RtsState.myTeam < RtsState.teams.length) {
 			int god = RtsState.teams[RtsState.myTeam].god;
 			String res = RtsState.deathmatch ? "Deathmatch: everything is free" : RtsState.food + " food   " + RtsState.wood + " wood   " + RtsState.gold + " gold   " + RtsState.favor + " favor";
-			String line = RtsState.GODS[god] + "   " + res + "   Units " + RtsState.population + "/" + RtsState.populationCap;
+			String line = RtsState.GODS[god] + "   " + RtsState.ageName(RtsState.age) + "   " + res + "   Units " + RtsState.population + "/" + RtsState.populationCap;
 			Draw.fillAlpha(left - 4, top - 13, Draw.width(line) + 8, 17, 0x000000, 140);
 			Draw.text(line, left, top, RtsState.GOD_COLOURS[god]);
 		} else {
@@ -991,16 +996,33 @@ public final class RtsControls {
 		String title;
 		int bw = 96, bh = 34, gap = 4;
 		if (workers > 0) {
-			title = workers + " worker" + (workers == 1 ? "" : "s") + (army > 0 ? ", " + army + " soldiers" : "") + ": build";
+			int[] carried = new int[3];
+			for (Integer id : selected) {
+				int[] c = RtsState.carrying.get(id);
+				if (c != null && c[0] >= 0 && c[0] < 3) {
+					carried[c[0]] += c[1];
+				}
+			}
+			StringBuilder load = new StringBuilder();
+			for (int r = 0; r < 3; r++) {
+				if (carried[r] > 0) {
+					load.append(load.length() == 0 ? ", carrying " : " and ").append(carried[r]).append(' ').append(RtsState.RESOURCE_NAMES[r]);
+				}
+			}
+			title = workers + " worker" + (workers == 1 ? "" : "s") + (army > 0 ? ", " + army + " soldiers" : "") + load
+				+ "  (right-click a tree, rock or animal to gather): build";
 			int kinds = Math.min(RtsState.BUILDING_NAMES.length, RtsState.buildingCost.length);
 			if (kinds > 0) {
-				// Seven buildings don't fit the fixed-size view at full width: narrow the buttons to fit.
+				// Many buildings don't fit the fixed-size view at full width: narrow the buttons to fit.
 				bw = Math.max(64, Math.min(bw, (ScriptRunner.viewportWidth - 16 + gap) / kinds - gap));
 			}
 			for (int k = 0; k < RtsState.BUILDING_NAMES.length && k < RtsState.buildingCost.length; k++) {
 				final int kind = k;
 				int[] cost = RtsState.buildingCost[k];
-				bar.add(new Draw.Button(0, 0, bw, bh, RtsState.BUILDING_NAMES[k], RtsState.costText(cost), RtsState.canAfford(cost), new Runnable() {
+				int needs = RtsState.minAge(k);
+				boolean unlocked = needs <= RtsState.age;
+				bar.add(new Draw.Button(0, 0, bw, bh, RtsState.BUILDING_NAMES[k], unlocked ? RtsState.costText(cost) : "needs " + RtsState.ageName(needs),
+					unlocked && RtsState.canAfford(cost), new Runnable() {
 					public void run() {
 						placing = kind;
 						attackMoveArmed = false;
@@ -1024,6 +1046,9 @@ public final class RtsControls {
 			RtsState.Building b = blds.get(0);
 			title = RtsState.BUILDING_NAMES[b.kind] + "  " + b.hpPercent + "% health" + (b.progress < 100 ? ", building " + b.progress + "%" : "")
 				+ (b.training != RtsState.NONE ? ", training " + RtsState.UNIT_NAMES[b.training] + " " + b.trainPercent + "%" : "") + (b.queue > 0 ? ", " + b.queue + " queued" : "");
+			if (b.id == RtsState.ageUpBuilding) {
+				title += ", advancing to " + RtsState.ageName(RtsState.age + 1) + " " + RtsState.ageUpPercent + "%";
+			}
 		} else if (!blds.isEmpty()) {
 			int queued = 0;
 			for (RtsState.Building b : blds) {
@@ -1035,6 +1060,25 @@ public final class RtsControls {
 		}
 		if (!blds.isEmpty() && (workers > 0 || army > 0)) {
 			title += ", " + blds.size() + " building" + (blds.size() == 1 ? "" : "s");
+		}
+		// The next age, at the first selected finished town center.
+		RtsState.Building ageAt = null;
+		for (RtsState.Building b : blds) {
+			if (b.kind == RtsState.BUILDING_TOWN_CENTER && b.progress >= 100) {
+				ageAt = b;
+				break;
+			}
+		}
+		if (ageAt != null && RtsState.nextAge > 0) {
+			final int tc = ageAt.id;
+			final int[] ageCost = RtsState.nextAgeCost;
+			boolean busy = RtsState.ageUpBuilding >= 0;
+			bar.add(new Draw.Button(0, 0, bw, bh, RtsState.ageName(RtsState.nextAge), busy ? "advancing" : RtsState.costText(ageCost),
+				!busy && RtsState.canAfford(ageCost), new Runnable() {
+				public void run() {
+					RtsOrders.ageUp(tc);
+				}
+			}));
 		}
 		// Train buttons: one per unit kind the selected finished buildings make; a click queues one at each.
 		final Map<Integer, List<Integer>> byKind = new java.util.TreeMap<Integer, List<Integer>>();
@@ -1049,7 +1093,7 @@ public final class RtsControls {
 				byKind.put(trains, ids = new ArrayList<Integer>());
 			}
 			ids.add(b.id);
-			anyQueued |= b.queue > 0;
+			anyQueued |= b.queue > 0 || b.id == RtsState.ageUpBuilding;
 		}
 		for (Map.Entry<Integer, List<Integer>> e : byKind.entrySet()) {
 			final int kind = e.getKey();
@@ -1075,6 +1119,14 @@ public final class RtsControls {
 					if (longest != null) {
 						RtsOrders.cancel(longest.id);
 						longest.queue--;
+						return;
+					}
+					// Nothing queued: the server takes the cancel as stopping the age advance.
+					for (RtsState.Building b : blds) {
+						if (b.id == RtsState.ageUpBuilding) {
+							RtsOrders.cancel(b.id);
+							return;
+						}
 					}
 				}
 			}));
