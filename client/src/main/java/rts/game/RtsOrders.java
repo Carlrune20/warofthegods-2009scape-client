@@ -68,11 +68,31 @@ public final class RtsOrders {
 		}
 	}
 
-	public static void place(int kind, int x, int y, List<Integer> workers) {
+	public static void place(int kind, int x, int y, List<Integer> workers, int rotation) {
 		int body = start(4);
 		Protocol.outboundBuffer.p1(kind);
 		Protocol.outboundBuffer.p2(x);
 		Protocol.outboundBuffer.p2(y);
+		units(workers, 0, Math.min(workers.size(), MAX_UNITS));
+		Protocol.outboundBuffer.p1(rotation);
+		end(body);
+	}
+
+	/** Workers repair one of our damaged buildings. */
+	public static void repair(List<Integer> workers, int buildingId) {
+		int body = start(11);
+		Protocol.outboundBuffer.p2(buildingId);
+		units(workers, 0, Math.min(workers.size(), MAX_UNITS));
+		end(body);
+	}
+
+	/** Lays a wall from one tile to another; the workers build it piece by piece. */
+	public static void wall(int x1, int y1, int x2, int y2, List<Integer> workers) {
+		int body = start(12);
+		Protocol.outboundBuffer.p2(x1);
+		Protocol.outboundBuffer.p2(y1);
+		Protocol.outboundBuffer.p2(x2);
+		Protocol.outboundBuffer.p2(y2);
 		units(workers, 0, Math.min(workers.size(), MAX_UNITS));
 		end(body);
 	}

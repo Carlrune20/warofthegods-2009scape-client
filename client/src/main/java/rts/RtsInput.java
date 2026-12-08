@@ -13,7 +13,7 @@ import rt4.client;
  * closes chat again, Escape closes it without sending.
  *
  * <p>Keybinds (chat closed): V toggles RTS view, M opens the world map, B opens the game menu
- * ({@link rts.game.TeamMenu}), Escape cancels placing or clears the RTS selection.
+ * ({@link rts.game.TeamMenu}), R turns the building being placed, Escape cancels placing or clears the RTS selection.
  * WASD, Q/E and Space move the RTS camera; they are read from the held-key state in {@link RtsCamera}.
  *
  * <p>Input boxes the server opens ("Enter amount", names, long text) open chat by themselves so you
@@ -92,6 +92,8 @@ public final class RtsInput {
 			case RtsCamera.KEY_B:
 				rts.game.TeamMenu.toggle();
 				return true;
+			case RtsCamera.KEY_R:
+				return rts.game.RtsControls.rotatePlacement();
 			case RtsCamera.KEY_ESCAPE:
 				if (rts.game.TeamMenu.open) {
 					rts.game.TeamMenu.open = false;

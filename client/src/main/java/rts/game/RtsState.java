@@ -19,15 +19,21 @@ public final class RtsState {
 	private static final int MSG_STATE = 1;
 	private static final int MSG_LOBBY = 2;
 	private static final int MSG_NO_GAME = 3;
+	/** Objects on upper floors (roofs): the normal loc packets only reach the plane the player stands on. */
+	private static final int MSG_LOCS = 4;
 	public static final int NONE = 255;
 
 	public static final String[] GODS = {"Saradomin", "Zamorak"};
 	public static final int[] GOD_COLOURS = {0x3a6fe0, 0xd02020};
 	public static final String[] UNIT_NAMES = {"Worker", "Warrior", "Archer", "Cavalry"};
 	public static final int UNIT_WORKER = 0;
-	public static final String[] BUILDING_NAMES = {"Town center", "House", "Barracks", "Archery range", "Stables"};
+	public static final String[] BUILDING_NAMES = {"Town center", "House", "Barracks", "Archery range", "Stables", "Wall"};
 	/** Which unit each building trains (index into UNIT_NAMES), or -1. */
-	public static final int[] BUILDING_TRAINS = {0, -1, 1, 2, 3};
+	public static final int[] BUILDING_TRAINS = {0, -1, 1, 2, 3, -1};
+	/** The wall kind: placed as a line from one tile to another. */
+	public static final int BUILDING_WALL = 5;
+	/** Building look codes: 0 finished, 1..3 build stage, 4..6 damage stage. */
+	public static final String[] LOOK_NAMES = {"", "foundations", "walls going up", "roofing", "worn", "burning", "badly burning"};
 
 	public static final class Team {
 		public int god;
@@ -57,6 +63,10 @@ public final class RtsState {
 		public int queue;
 		public int training;
 		public int trainPercent;
+		/** Quarter turns clockwise. */
+		public int rotation;
+		/** See {@link #LOOK_NAMES}. */
+		public int look;
 
 		public boolean contains(int tileX, int tileY) {
 			return tileX >= x && tileY >= y && tileX < x + width && tileY < y + height;
@@ -108,6 +118,8 @@ public final class RtsState {
 			readState(buf);
 		} else if (type == MSG_LOBBY) {
 			readLobby(buf);
+		} else if (type == MSG_LOCS) {
+			readLocs(buf);
 		} else if (type == MSG_NO_GAME) {
 			inGame = false;
 			units.clear();
@@ -174,6 +186,8 @@ public final class RtsState {
 			b.queue = buf.g1();
 			b.training = buf.g1();
 			b.trainPercent = buf.g1();
+			b.rotation = buf.g1();
+			b.look = buf.g1();
 			buildings.add(b);
 		}
 		int kinds = buf.g1();
@@ -192,6 +206,23 @@ public final class RtsState {
 		}
 		version++;
 		RtsControls.onState();
+	}
+
+	/** Adds or removes objects on any plane, in absolute tile coordinates, through the client's own loc change queue. */
+	private static void readLocs(Packet buf) {
+		int count = buf.g2();
+		for (int i = 0; i < count; i++) {
+			int plane = buf.g1();
+			int x = buf.g2() - rt4.Camera.originX;
+			int y = buf.g2() - rt4.Camera.originY;
+			int id = buf.g2();
+			int shape = buf.g1();
+			int rotation = buf.g1();
+			if (x < 0 || y < 0 || x >= 104 || y >= 104 || plane > 3) {
+				continue;
+			}
+			rt4.ChangeLocRequest.push(plane, y, rotation, x, -1, id == 0xFFFF ? -1 : id, rt4.Loc.LAYERS[shape], shape, 0);
+		}
 	}
 
 	private static void readLobby(Packet buf) {
