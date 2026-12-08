@@ -13,7 +13,8 @@ import rt4.client;
  * closes chat again, Escape closes it without sending.
  *
  * <p>Keybinds (chat closed): V toggles RTS view, M opens the world map, B opens the game menu
- * ({@link rts.game.TeamMenu}), Escape cancels placing or clears the RTS selection.
+ * ({@link rts.game.TeamMenu}), Escape cancels placing or clears the RTS selection. Digits are control groups
+ * ({@link rts.game.RtsControls#controlGroupKey}): Ctrl+digit sets, Shift+digit adds, digit selects (twice: centre).
  * WASD, Q/E and Space move the RTS camera; they are read from the held-key state in {@link RtsCamera}.
  *
  * <p>Input boxes the server opens ("Enter amount", names, long text) open chat by themselves so you
@@ -79,6 +80,11 @@ public final class RtsInput {
 	}
 
 	private static boolean keybind(int code) {
+		// Digits are control groups: 1 to 9 are codes 16 to 24, 0 is 25.
+		if (code >= 16 && code <= 25 && !Keyboard.pressedKeys[Keyboard.KEY_ALT]) {
+			return rts.game.RtsControls.controlGroupKey(code == 25 ? 0 : code - 15,
+				Keyboard.pressedKeys[Keyboard.KEY_CTRL], Keyboard.pressedKeys[Keyboard.KEY_SHIFT]);
+		}
 		if (Keyboard.pressedKeys[Keyboard.KEY_CTRL] || Keyboard.pressedKeys[Keyboard.KEY_ALT]) {
 			return false;
 		}

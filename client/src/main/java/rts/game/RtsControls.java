@@ -22,12 +22,18 @@ import java.util.Map;
  * and the command bar.
  *
  * <ul>
- *   <li>Left-click a unit or building of yours to select it, drag a box to select units, Shift adds.</li>
+ *   <li>Left-click a unit or building of yours to select it, drag a box to select units (or your buildings when
+ *   the box holds no units), Shift adds. Double-click a building to select all your buildings of that kind.</li>
+ *   <li>Control groups: Ctrl+digit makes the selection group 0-9, Shift+digit adds to it, the digit selects it,
+ *   pressing it twice centres the camera on it. Groups hold units and buildings.</li>
  *   <li>Right-click: attack the enemy unit, player or building under the mouse; send workers to build or
- *   help with one of your sites; otherwise move there (Ctrl: attack-move). With only a building selected,
- *   right-click sets its rally point.</li>
- *   <li>The command bar: workers get build buttons, a building gets train and cancel buttons, soldiers
- *   get stop and attack-move.</li>
+ *   help with one of your sites; otherwise move there (Ctrl: attack-move). Every selected building gets its
+ *   rally point set where you right-click on the ground, so a control group of buildings rallies at once.
+ *   With only buildings selected, right-clicking one of your units that is in a control group makes the
+ *   buildings rally to that group: each new unit they train joins the group and walks over to it.</li>
+ *   <li>The command bar: workers get build buttons, soldiers get stop and attack-move, selected buildings get
+ *   one train button per unit kind they make, which queues one unit (Shift: five) at whichever of them has the
+ *   shortest queue, plus cancel and clear rally.</li>
  *   <li>Placing: a footprint follows the mouse (green where it fits as far as the client knows, red where it
  *   overlaps a building); left-click places it, Shift-click places and keeps placing, right-click or Escape
  *   cancels.</li>
@@ -39,7 +45,31 @@ import java.util.Map;
 public final class RtsControls {
 
 	private static final List<Integer> selected = new ArrayList<Integer>();
-	private static int selectedBuilding = -1;
+	/** Selected building ids (mine). */
+	private static final List<Integer> selectedBuildings = new ArrayList<Integer>();
+
+	/** Control groups 0-9: unit npc indices and building ids. */
+	private static final List<List<Integer>> groupUnits = new ArrayList<List<Integer>>();
+	private static final List<List<Integer>> groupBuildings = new ArrayList<List<Integer>>();
+	static {
+		for (int i = 0; i < 10; i++) {
+			groupUnits.add(new ArrayList<Integer>());
+			groupBuildings.add(new ArrayList<Integer>());
+		}
+	}
+	/** Last control group recalled and when, for double-tap to centre the camera. */
+	private static int lastGroup = -1;
+	private static long lastGroupMillis;
+	/** Last building clicked and when, for double-click to select every building of its kind. */
+	private static int lastClickBuilding = -1;
+	private static long lastClickMillis;
+	private static final long DOUBLE_MILLIS = 400;
+
+	/** Building id -> control group its new units join (instead of a rally point on the ground). */
+	private static final Map<Integer, Integer> rallyGroups = new HashMap<Integer, Integer>();
+	/** My units seen so far, to spot new ones. */
+	private static final java.util.Set<Integer> knownUnits = new java.util.HashSet<Integer>();
+	private static boolean knownReady = false;
 
 	/** Building kind being placed, or -1. */
 	private static int placing = -1;
@@ -70,9 +100,24 @@ public final class RtsControls {
 
 	public static void clearSelection() {
 		selected.clear();
-		selectedBuilding = -1;
+		selectedBuildings.clear();
 		placing = -1;
 		attackMoveArmed = false;
+	}
+
+	private static void clearGroups() {
+		for (int i = 0; i < 10; i++) {
+			groupUnits.get(i).clear();
+			groupBuildings.get(i).clear();
+		}
+		lastGroup = -1;
+		rallyGroups.clear();
+		knownUnits.clear();
+		knownReady = false;
+	}
+
+	private static boolean hasSelection() {
+		return !selected.isEmpty() || !selectedBuildings.isEmpty();
 	}
 
 	/** Drops units that died and a building that fell. */
@@ -83,11 +128,176 @@ public final class RtsControls {
 				selected.remove(i);
 			}
 		}
-		if (selectedBuilding >= 0 && RtsState.building(selectedBuilding) == null) {
-			selectedBuilding = -1;
+		pruneBuildings(selectedBuildings);
+		for (int g = 0; g < 10; g++) {
+			List<Integer> us = groupUnits.get(g);
+			for (int i = us.size() - 1; i >= 0; i--) {
+				RtsState.Unit u = RtsState.units.get(us.get(i));
+				if (u == null || u.team != RtsState.myTeam) {
+					us.remove(i);
+				}
+			}
+			pruneBuildings(groupBuildings.get(g));
 		}
+		java.util.Iterator<Integer> it = rallyGroups.keySet().iterator();
+		while (it.hasNext()) {
+			if (RtsState.building(it.next()) == null) {
+				it.remove();
+			}
+		}
+		joinRallyGroups();
 		if (RtsState.gameState != 1) {
 			clearSelection();
+		}
+	}
+
+	private static void pruneBuildings(List<Integer> ids) {
+		for (int i = ids.size() - 1; i >= 0; i--) {
+			RtsState.Building b = RtsState.building(ids.get(i));
+			if (b == null || b.team != RtsState.myTeam) {
+				ids.remove(i);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- control groups
+
+	/** New units from a building that rallies to a control group join the group and walk over to it. */
+	private static void joinRallyGroups() {
+		List<Integer> fresh = new ArrayList<Integer>();
+		for (RtsState.Unit u : RtsState.units.values()) {
+			if (u.team == RtsState.myTeam && knownUnits.add(u.npcIndex)) {
+				fresh.add(u.npcIndex);
+			}
+		}
+		knownUnits.retainAll(RtsState.units.keySet());
+		if (!knownReady) {
+			// The first state of a game: everything is "new", nothing was just trained.
+			knownReady = true;
+			return;
+		}
+		for (Integer id : fresh) {
+			RtsState.Unit u = RtsState.units.get(id);
+			Integer g = rallyGroups.get(u.from);
+			if (g == null) {
+				continue;
+			}
+			int[] centre = groupCentre(g);
+			List<Integer> us = groupUnits.get(g);
+			if (!us.contains(id)) {
+				us.add(id);
+			}
+			if (centre != null) {
+				List<Integer> one = new ArrayList<Integer>();
+				one.add(id);
+				RtsOrders.move(one, centre[0], centre[1], false);
+			}
+		}
+	}
+
+	/** Average tile of the units in control group {@code g}, or null when it has none. */
+	private static int[] groupCentre(int g) {
+		long sx = 0, sy = 0;
+		int n = 0;
+		for (Integer id : groupUnits.get(g)) {
+			RtsState.Unit u = RtsState.units.get(id);
+			if (u != null) {
+				sx += u.x;
+				sy += u.y;
+				n++;
+			}
+		}
+		return n == 0 ? null : new int[]{(int) (sx / n), (int) (sy / n)};
+	}
+
+	/** The control group unit {@code npc} is in, or -1. */
+	private static int groupOf(int npc) {
+		for (int g = 1; g <= 10; g++) {
+			if (groupUnits.get(g % 10).contains(npc)) {
+				return g % 10;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * A digit key with chat closed. Ctrl sets group {@code group} to the selection, Shift adds the selection to
+	 * it, a plain press selects it (and centres the camera on it when pressed twice quickly).
+	 *
+	 * @return true if the key was used.
+	 */
+	public static boolean controlGroupKey(int group, boolean ctrl, boolean shift) {
+		if (!active() || group < 0 || group > 9) {
+			return false;
+		}
+		List<Integer> us = groupUnits.get(group);
+		List<Integer> bs = groupBuildings.get(group);
+		if (ctrl || shift) {
+			if (ctrl) {
+				us.clear();
+				bs.clear();
+			}
+			addAll(us, selected);
+			addAll(bs, selectedBuildings);
+			lastGroup = -1;
+			return true;
+		}
+		if (us.isEmpty() && bs.isEmpty()) {
+			return true;
+		}
+		long now = System.currentTimeMillis();
+		boolean again = lastGroup == group && now - lastGroupMillis < DOUBLE_MILLIS;
+		lastGroup = group;
+		lastGroupMillis = now;
+		placing = -1;
+		attackMoveArmed = false;
+		selected.clear();
+		selectedBuildings.clear();
+		selected.addAll(us);
+		selectedBuildings.addAll(bs);
+		if (again) {
+			centreOnSelection();
+		}
+		return true;
+	}
+
+	private static void addAll(List<Integer> into, List<Integer> from) {
+		for (Integer id : from) {
+			if (!into.contains(id)) {
+				into.add(id);
+			}
+		}
+	}
+
+	/** Units in the control group, for the HUD. */
+	static int groupSize(int group) {
+		return groupUnits.get(group).size() + groupBuildings.get(group).size();
+	}
+
+	/** Moves the RTS camera to the middle of the selected units (else buildings) that the client can see. */
+	private static void centreOnSelection() {
+		long sx = 0, sy = 0;
+		int n = 0;
+		for (Integer id : selected) {
+			RtsState.Unit u = RtsState.units.get(id);
+			if (u != null) {
+				sx += u.x;
+				sy += u.y;
+				n++;
+			}
+		}
+		if (n == 0) {
+			for (Integer id : selectedBuildings) {
+				RtsState.Building b = RtsState.building(id);
+				if (b != null) {
+					sx += b.x + b.width / 2;
+					sy += b.y + b.height / 2;
+					n++;
+				}
+			}
+		}
+		if (n > 0) {
+			RtsCamera.lookAt((int) (sx / n), (int) (sy / n));
 		}
 	}
 
@@ -100,7 +310,7 @@ public final class RtsControls {
 			attackMoveArmed = false;
 			return true;
 		}
-		if (!selected.isEmpty() || selectedBuilding >= 0) {
+		if (hasSelection()) {
 			clearSelection();
 			return true;
 		}
@@ -163,7 +373,7 @@ public final class RtsControls {
 			attackMoveArmed = false;
 			return true;
 		}
-		if (selected.isEmpty() && selectedBuilding < 0) {
+		if (!hasSelection()) {
 			return false;
 		}
 		rightClick(mx, my);
@@ -176,6 +386,7 @@ public final class RtsControls {
 
 	static void newGame() {
 		clearSelection();
+		clearGroups();
 		placing = -1;
 		attackMoveArmed = false;
 		recentreTicks = 100; // two seconds: time for the teleport and the new map to arrive
@@ -226,8 +437,8 @@ public final class RtsControls {
 		if (npc >= 0) {
 			if (!add) {
 				selected.clear();
+				selectedBuildings.clear();
 			}
-			selectedBuilding = -1;
 			if (selected.contains(npc)) {
 				selected.remove((Integer) npc);
 			} else {
@@ -237,8 +448,26 @@ public final class RtsControls {
 		}
 		RtsState.Building b = hoverTileX >= 0 ? RtsState.buildingAt(hoverTileX, hoverTileY) : null;
 		if (b != null && b.team == RtsState.myTeam) {
-			selected.clear();
-			selectedBuilding = b.id;
+			long now = System.currentTimeMillis();
+			boolean dbl = lastClickBuilding == b.id && now - lastClickMillis < DOUBLE_MILLIS;
+			lastClickBuilding = dbl ? -1 : b.id;
+			lastClickMillis = now;
+			if (!add) {
+				selected.clear();
+				selectedBuildings.clear();
+			}
+			if (dbl) {
+				// Double-click: every building of mine of that kind.
+				for (RtsState.Building o : RtsState.buildings) {
+					if (o.team == RtsState.myTeam && o.kind == b.kind && !selectedBuildings.contains(o.id)) {
+						selectedBuildings.add(o.id);
+					}
+				}
+			} else if (add && selectedBuildings.contains(b.id)) {
+				selectedBuildings.remove((Integer) b.id);
+			} else if (!selectedBuildings.contains(b.id)) {
+				selectedBuildings.add(b.id);
+			}
 			return;
 		}
 		if (!add) {
@@ -249,8 +478,8 @@ public final class RtsControls {
 	private static void boxSelect(int x1, int y1, int x2, int y2, boolean add) {
 		if (!add) {
 			selected.clear();
+			selectedBuildings.clear();
 		}
-		selectedBuilding = -1;
 		List<Integer> army = new ArrayList<Integer>();
 		List<Integer> workers = new ArrayList<Integer>();
 		for (Map.Entry<Integer, int[]> e : npcScreen.entrySet()) {
@@ -268,6 +497,20 @@ public final class RtsControls {
 		for (Integer id : army.isEmpty() ? workers : army) {
 			if (!selected.contains(id)) {
 				selected.add(id);
+			}
+		}
+		if (!army.isEmpty() || !workers.isEmpty()) {
+			return;
+		}
+		// No units in the box: take my buildings whose middle is in it.
+		for (RtsState.Building b : RtsState.buildings) {
+			if (b.team != RtsState.myTeam || selectedBuildings.contains(b.id)) {
+				continue;
+			}
+			int cx = tileFineX(b.x) + b.width * 64, cy = tileFineY(b.y) + b.height * 64;
+			int[] p = insideScene(cx, cy) ? project(cx, cy, 0) : null;
+			if (p != null && p[0] >= x1 && p[0] <= x2 && p[1] >= y1 && p[1] <= y2) {
+				selectedBuildings.add(b.id);
 			}
 		}
 	}
@@ -318,9 +561,15 @@ public final class RtsControls {
 				(u.kind == RtsState.UNIT_WORKER ? workers : army).add(id);
 			}
 		}
-		if (selected.isEmpty() && selectedBuilding >= 0) {
-			if (hoverTileX >= 0) {
-				RtsOrders.rally(selectedBuilding, hoverTileX, hoverTileY);
+		if (selected.isEmpty()) {
+			// Only buildings: right-click one of my units in a control group to rally to that group, anywhere
+			// else to set a rally point.
+			int mine = npcAt(mx, my, true);
+			int g = mine >= 0 ? groupOf(mine) : -1;
+			if (g >= 0) {
+				rallyToGroup(g);
+			} else {
+				rally(false);
 			}
 			return;
 		}
@@ -347,6 +596,53 @@ public final class RtsControls {
 		}
 		if (hoverTileX >= 0) {
 			RtsOrders.move(selected, hoverTileX, hoverTileY, Keyboard.pressedKeys[Keyboard.KEY_CTRL]);
+			// Buildings grouped with the army rally where the army goes, so reinforcements follow it (unless
+			// they already rally to a control group).
+			rally(true);
+		}
+	}
+
+	private static boolean trains(RtsState.Building b) {
+		return b != null && b.kind < RtsState.BUILDING_TRAINS.length && RtsState.BUILDING_TRAINS[b.kind] >= 0;
+	}
+
+	/** New units from the selected buildings join control group {@code g} (and drop the ground rally point). */
+	private static void rallyToGroup(int g) {
+		for (Integer id : selectedBuildings) {
+			RtsState.Building b = RtsState.building(id);
+			if (trains(b)) {
+				rallyGroups.put(id, g);
+				RtsOrders.clearRally(id);
+				b.rallyX = b.rallyY = -1;
+			}
+		}
+	}
+
+	private static void clearRally() {
+		for (Integer id : selectedBuildings) {
+			RtsState.Building b = RtsState.building(id);
+			if (trains(b)) {
+				rallyGroups.remove(id);
+				RtsOrders.clearRally(id);
+				b.rallyX = b.rallyY = -1;
+			}
+		}
+	}
+
+	/** Sets the rally point of every selected building that trains units to the tile under the mouse. */
+	private static void rally(boolean keepGroupLinks) {
+		if (hoverTileX < 0) {
+			return;
+		}
+		for (Integer id : selectedBuildings) {
+			RtsState.Building b = RtsState.building(id);
+			if (trains(b) && !(keepGroupLinks && rallyGroups.containsKey(id))) {
+				rallyGroups.remove(id);
+				RtsOrders.rally(id, hoverTileX, hoverTileY);
+				// Show it straight away; the next state message confirms it.
+				b.rallyX = hoverTileX;
+				b.rallyY = hoverTileY;
+			}
 		}
 	}
 
@@ -418,7 +714,7 @@ public final class RtsControls {
 
 		// Buildings: a footprint outline in the team colour, brighter when selected; health while damaged.
 		for (RtsState.Building b : RtsState.buildings) {
-			boolean sel = b.id == selectedBuilding;
+			boolean sel = selectedBuildings.contains(b.id);
 			boolean hover = hoverTileX >= 0 && b.contains(hoverTileX, hoverTileY);
 			int colour = RtsState.teamColour(b.team);
 			outline(b.x, b.y, b.width, b.height, sel ? 0xffffff : colour);
@@ -433,6 +729,40 @@ public final class RtsControls {
 						Draw.textCentre(RtsState.UNIT_NAMES[b.training] + " " + b.trainPercent + "%" + (b.queue > 0 ? " +" + b.queue : ""), c[0], c[1] - 4, 0xffffff);
 					}
 				}
+			}
+		}
+
+		// Rally points of the selected buildings: a line from the building and a flag.
+		for (Integer id : selectedBuildings) {
+			RtsState.Building b = RtsState.building(id);
+			if (b == null) {
+				continue;
+			}
+			Integer group = rallyGroups.get(id);
+			int[] target = group != null ? groupCentre(group) : b.rallyX >= 0 ? new int[]{b.rallyX, b.rallyY} : null;
+			if (target == null) {
+				continue;
+			}
+			int cx = tileFineX(b.x) + b.width * 64, cy = tileFineY(b.y) + b.height * 64;
+			int rx = tileFineX(target[0]) + 64, ry = tileFineY(target[1]) + 64;
+			if (!insideScene(rx, ry)) {
+				continue;
+			}
+			int[] foot = project(rx, ry, 0);
+			int[] flag = project(rx, ry, 220);
+			if (foot == null || flag == null) {
+				continue;
+			}
+			int[] from = insideScene(cx, cy) ? project(cx, cy, 0) : null;
+			int colour = RtsState.teamColour(b.team);
+			if (from != null) {
+				Draw.line(from[0], from[1], foot[0], foot[1], 0xffffff);
+			}
+			Draw.line(foot[0], foot[1], flag[0], flag[1], 0xffffff);
+			Draw.fill(flag[0], flag[1], 10, 6, colour);
+			ring(rx, ry, 40, colour);
+			if (group != null) {
+				Draw.textCentre("Group " + group, flag[0], flag[1] - 4, 0xffd27a);
 			}
 		}
 
@@ -650,31 +980,17 @@ public final class RtsControls {
 				else army++;
 			}
 		}
+		final List<RtsState.Building> blds = new ArrayList<RtsState.Building>();
+		for (Integer id : selectedBuildings) {
+			RtsState.Building b = RtsState.building(id);
+			if (b != null) {
+				blds.add(b);
+			}
+		}
 		final List<Draw.Button> bar = new ArrayList<Draw.Button>();
 		String title;
 		int bw = 96, bh = 34, gap = 4;
-		if (selectedBuilding >= 0) {
-			final RtsState.Building b = RtsState.building(selectedBuilding);
-			if (b == null) {
-				return;
-			}
-			title = RtsState.BUILDING_NAMES[b.kind] + "  " + b.hpPercent + "% health" + (b.progress < 100 ? ", building " + b.progress + "%" : "")
-				+ (b.training != RtsState.NONE ? ", training " + RtsState.UNIT_NAMES[b.training] + " " + b.trainPercent + "%" : "") + (b.queue > 0 ? ", " + b.queue + " queued" : "");
-			final int trains = RtsState.BUILDING_TRAINS[b.kind];
-			if (trains >= 0 && b.progress >= 100) {
-				final int[] cost = trains < RtsState.unitCost.length ? RtsState.unitCost[trains] : null;
-				bar.add(new Draw.Button(0, 0, bw, bh, "Train " + RtsState.UNIT_NAMES[trains], RtsState.costText(cost), RtsState.canAfford(cost), new Runnable() {
-					public void run() {
-						RtsOrders.train(b.id, trains, Keyboard.pressedKeys[Keyboard.KEY_SHIFT] ? 5 : 1);
-					}
-				}));
-				bar.add(new Draw.Button(0, 0, bw, bh, "Cancel", "last in queue", b.queue > 0, new Runnable() {
-					public void run() {
-						RtsOrders.cancel(b.id);
-					}
-				}));
-			}
-		} else if (workers > 0) {
+		if (workers > 0) {
 			title = workers + " worker" + (workers == 1 ? "" : "s") + (army > 0 ? ", " + army + " soldiers" : "") + ": build";
 			for (int k = 0; k < RtsState.BUILDING_NAMES.length && k < RtsState.buildingCost.length; k++) {
 				final int kind = k;
@@ -699,8 +1015,73 @@ public final class RtsControls {
 					RtsOrders.stop(selected);
 				}
 			}));
+		} else if (blds.size() == 1) {
+			RtsState.Building b = blds.get(0);
+			title = RtsState.BUILDING_NAMES[b.kind] + "  " + b.hpPercent + "% health" + (b.progress < 100 ? ", building " + b.progress + "%" : "")
+				+ (b.training != RtsState.NONE ? ", training " + RtsState.UNIT_NAMES[b.training] + " " + b.trainPercent + "%" : "") + (b.queue > 0 ? ", " + b.queue + " queued" : "");
+		} else if (!blds.isEmpty()) {
+			int queued = 0;
+			for (RtsState.Building b : blds) {
+				queued += b.queue + (b.training != RtsState.NONE ? 1 : 0);
+			}
+			title = blds.size() + " buildings" + (queued > 0 ? ", " + queued + " units in training" : "") + "  (right-click: rally point)";
 		} else {
-			title = "Drag a box or click to select. Right-click to give orders. B: game menu";
+			title = "Drag a box or click to select. Ctrl+1-9: control group. Right-click to give orders. B: game menu";
+		}
+		if (!blds.isEmpty() && (workers > 0 || army > 0)) {
+			title += ", " + blds.size() + " building" + (blds.size() == 1 ? "" : "s");
+		}
+		// Train buttons: one per unit kind the selected finished buildings make; a click queues one at each.
+		final Map<Integer, List<Integer>> byKind = new java.util.TreeMap<Integer, List<Integer>>();
+		boolean anyQueued = false;
+		for (RtsState.Building b : blds) {
+			int trains = b.kind < RtsState.BUILDING_TRAINS.length ? RtsState.BUILDING_TRAINS[b.kind] : -1;
+			if (trains < 0 || b.progress < 100) {
+				continue;
+			}
+			List<Integer> ids = byKind.get(trains);
+			if (ids == null) {
+				byKind.put(trains, ids = new ArrayList<Integer>());
+			}
+			ids.add(b.id);
+			anyQueued |= b.queue > 0;
+		}
+		for (Map.Entry<Integer, List<Integer>> e : byKind.entrySet()) {
+			final int kind = e.getKey();
+			final List<Integer> ids = e.getValue();
+			int[] cost = kind < RtsState.unitCost.length ? RtsState.unitCost[kind] : null;
+			String label = "Train " + RtsState.UNIT_NAMES[kind];
+			bar.add(new Draw.Button(0, 0, bw, bh, label, RtsState.costText(cost), RtsState.canAfford(cost), new Runnable() {
+				public void run() {
+					RtsOrders.train(ids, kind, Keyboard.pressedKeys[Keyboard.KEY_SHIFT] ? 5 : 1);
+				}
+			}));
+		}
+		if (!byKind.isEmpty()) {
+			bar.add(new Draw.Button(0, 0, bw, bh, "Cancel", "last in queue", anyQueued, new Runnable() {
+				public void run() {
+					// The last unit added went to the shortest queue, so take one back from the longest.
+					RtsState.Building longest = null;
+					for (RtsState.Building b : blds) {
+						if (b.queue > 0 && (longest == null || b.queue > longest.queue)) {
+							longest = b;
+						}
+					}
+					if (longest != null) {
+						RtsOrders.cancel(longest.id);
+						longest.queue--;
+					}
+				}
+			}));
+			boolean anyRally = false;
+			for (RtsState.Building b : blds) {
+				anyRally |= b.rallyX >= 0 || rallyGroups.containsKey(b.id);
+			}
+			bar.add(new Draw.Button(0, 0, bw, bh, "Clear rally", null, anyRally, new Runnable() {
+				public void run() {
+					clearRally();
+				}
+			}));
 		}
 		if (placing >= 0) {
 			title = "Place the " + RtsState.BUILDING_NAMES[placing].toLowerCase() + ": left-click (Shift: several), right-click or Esc to cancel";
@@ -724,5 +1105,37 @@ public final class RtsControls {
 		}
 		// The bar itself swallows clicks so they don't fall through to the world.
 		buttons.add(new Draw.Button(vx, vy, totalW, bottom - vy, "", null, false, null));
+		drawGroups(vx, vy - 4);
+	}
+
+	/** The control groups that hold something, as small buttons just above the command bar. */
+	private static void drawGroups(int x, int bottom) {
+		int gw = 38, gh = 18;
+		int mx = ScriptRunner.interfaceMouseX, my = ScriptRunner.interfaceMouseY;
+		for (int i = 1; i <= 10; i++) {
+			final int g = i % 10;
+			int n = groupSize(g);
+			if (n == 0) {
+				continue;
+			}
+			boolean current = isSelection(g);
+			Draw.Button b = new Draw.Button(x, bottom - gh, gw, gh, g + ": " + n, null, true, new Runnable() {
+				public void run() {
+					controlGroupKey(g, false, false);
+				}
+			});
+			Draw.fillAlpha(b.x, b.y, b.w, b.h, current ? 0x806020 : 0x000000, current ? 200 : 150);
+			Draw.rect(b.x, b.y, b.w, b.h, b.contains(mx, my) ? 0xffffff : 0x907050);
+			Draw.textCentre(b.label, b.x + b.w / 2, b.y + 13, 0xffd27a);
+			buttons.add(b);
+			x += gw + 3;
+		}
+	}
+
+	/** True when the selection is exactly control group {@code g}. */
+	private static boolean isSelection(int g) {
+		List<Integer> us = groupUnits.get(g), bs = groupBuildings.get(g);
+		return us.size() == selected.size() && bs.size() == selectedBuildings.size()
+			&& selected.containsAll(us) && selectedBuildings.containsAll(bs);
 	}
 }

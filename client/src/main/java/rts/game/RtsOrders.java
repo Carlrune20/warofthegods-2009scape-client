@@ -85,6 +85,20 @@ public final class RtsOrders {
 		end(body);
 	}
 
+	/**
+	 * Queues {@code count} units over the buildings, each at whichever has the shortest queue (the server skips
+	 * the ones that can't train it).
+	 */
+	public static void train(List<Integer> buildingIds, int unitKind, int count) {
+		for (int from = 0; from < buildingIds.size(); from += MAX_UNITS) {
+			int body = start(10);
+			Protocol.outboundBuffer.p1(unitKind);
+			Protocol.outboundBuffer.p1(count);
+			units(buildingIds, from, Math.min(buildingIds.size(), from + MAX_UNITS));
+			end(body);
+		}
+	}
+
 	public static void cancel(int buildingId) {
 		int body = start(6);
 		Protocol.outboundBuffer.p2(buildingId);
@@ -97,6 +111,11 @@ public final class RtsOrders {
 		Protocol.outboundBuffer.p2(x);
 		Protocol.outboundBuffer.p2(y);
 		end(body);
+	}
+
+	/** Removes a building's rally point: new units stay by the building. */
+	public static void clearRally(int buildingId) {
+		rally(buildingId, 0xFFFF, 0xFFFF);
 	}
 
 	public static void stop(List<Integer> ids) {

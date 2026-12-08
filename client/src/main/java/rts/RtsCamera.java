@@ -305,6 +305,17 @@ public final class RtsCamera {
 		return Camera.originY + ((int) focusY >> 7);
 	}
 
+	/** Moves the look-at point to the centre of an absolute tile (control group double-tap). */
+	public static void lookAt(int tileX, int tileY) {
+		if (!active) {
+			return;
+		}
+		followOrigin();
+		focusX = (tileX - Camera.originX) * 128.0d + 64;
+		focusY = (tileY - Camera.originY) * 128.0d + 64;
+		clampFocus();
+	}
+
 	public static double zoom() {
 		return zoom;
 	}

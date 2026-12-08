@@ -42,6 +42,10 @@ public final class RtsState {
 		public int team;
 		public int kind;
 		public int hpPercent;
+		/** Tile the unit stands on. */
+		public int x, y;
+		/** Id of the building that trained it, or -1. */
+		public int from;
 	}
 
 	public static final class Building {
@@ -57,6 +61,9 @@ public final class RtsState {
 		public int queue;
 		public int training;
 		public int trainPercent;
+		/** Rally point tile, or -1 when the building has none. */
+		public int rallyX = -1;
+		public int rallyY = -1;
 
 		public boolean contains(int tileX, int tileY) {
 			return tileX >= x && tileY >= y && tileX < x + width && tileY < y + height;
@@ -156,6 +163,10 @@ public final class RtsState {
 			u.team = buf.g1();
 			u.kind = buf.g1();
 			u.hpPercent = buf.g1();
+			u.x = buf.g2();
+			u.y = buf.g2();
+			int from = buf.g2();
+			u.from = from == 0xFFFF ? -1 : from;
 			units.put(u.npcIndex, u);
 		}
 		buildings.clear();
@@ -174,6 +185,12 @@ public final class RtsState {
 			b.queue = buf.g1();
 			b.training = buf.g1();
 			b.trainPercent = buf.g1();
+			int rx = buf.g2();
+			int ry = buf.g2();
+			if (rx != 0xFFFF) {
+				b.rallyX = rx;
+				b.rallyY = ry;
+			}
 			buildings.add(b);
 		}
 		int kinds = buf.g1();
