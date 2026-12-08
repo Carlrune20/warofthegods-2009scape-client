@@ -327,6 +327,7 @@ public final class RtsCamera {
 	static final int KEY_D = 50;
 	static final int KEY_Q = 32;
 	static final int KEY_E = 34;
+	static final int KEY_R = 35;
 	static final int KEY_V = 67;
 	static final int KEY_B = 68;
 	static final int KEY_M = 70;

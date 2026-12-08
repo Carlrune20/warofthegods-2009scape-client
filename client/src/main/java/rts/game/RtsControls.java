@@ -74,6 +74,10 @@ public final class RtsControls {
 
 	/** Building kind being placed, or -1. */
 	private static int placing = -1;
+	/** Quarter turns clockwise for the building being placed (R). */
+	private static int placeRotation = 0;
+	/** Wall placing: the first corner once clicked, else -1. */
+	private static int wallStartX = -1, wallStartY = -1;
 	/** Next left-click in the world attack-moves the selection. */
 	private static boolean attackMoveArmed = false;
 
@@ -307,6 +311,10 @@ public final class RtsControls {
 	/** Escape: cancel placing, then the armed attack-move, then the selection. */
 	public static boolean escape() {
 		if (placing >= 0 || attackMoveArmed) {
+			if (wallStartX >= 0) {
+				wallStartX = wallStartY = -1;
+				return true;
+			}
 			placing = -1;
 			attackMoveArmed = false;
 			return true;
@@ -370,6 +378,10 @@ public final class RtsControls {
 		}
 		// Right click.
 		if (placing >= 0 || attackMoveArmed) {
+			if (wallStartX >= 0) {
+				wallStartX = wallStartY = -1;
+				return true;
+			}
 			placing = -1;
 			attackMoveArmed = false;
 			return true;
@@ -381,7 +393,24 @@ public final class RtsControls {
 		return true;
 	}
 
-	/** Once per logic tick: tracks box drags and finishes selection clicks. */
+	/** R while placing: turns the building a quarter clockwise. @return true if it was used. */
+	public static boolean rotatePlacement() {
+		if (!active() || placing < 0) {
+			return false;
+		}
+		placeRotation = (placeRotation + 1) & 3;
+		return true;
+	}
+
+	/** Footprint width of the building being placed, turned. */
+	private static int placeWidth() {
+		return (placeRotation & 1) == 0 ? RtsState.buildingWidth[placing] : RtsState.buildingHeight[placing];
+	}
+
+	private static int placeHeight() {
+		return (placeRotation & 1) == 0 ? RtsState.buildingHeight[placing] : RtsState.buildingWidth[placing];
+	}
+
 	/** Logic ticks left before the RTS camera jumps to the player (after a new game starts). */
 	private static int recentreTicks = 0;
 
@@ -389,6 +418,7 @@ public final class RtsControls {
 		clearSelection();
 		clearGroups();
 		placing = -1;
+		wallStartX = wallStartY = -1;
 		attackMoveArmed = false;
 		recentreTicks = 100; // two seconds: time for the teleport and the new map to arrive
 	}
@@ -655,8 +685,8 @@ public final class RtsControls {
 		if (hoverTileX < 0 || placing < 0 || placing >= RtsState.buildingWidth.length) {
 			return;
 		}
-		int w = RtsState.buildingWidth[placing];
-		int h = RtsState.buildingHeight[placing];
+		int w = placeWidth();
+		int h = placeHeight();
 		List<Integer> workers = new ArrayList<Integer>();
 		for (Integer id : selected) {
 			RtsState.Unit u = RtsState.units.get(id);
@@ -664,7 +694,25 @@ public final class RtsControls {
 				workers.add(id);
 			}
 		}
-		RtsOrders.place(placing, hoverTileX - w / 2, hoverTileY - h / 2, workers);
+		if (placing == RtsState.BUILDING_WALL) {
+			// Walls go point to point: the first click sets the start, the second sends the line.
+			if (wallStartX < 0) {
+				wallStartX = hoverTileX;
+				wallStartY = hoverTileY;
+				return;
+			}
+			RtsOrders.wall(wallStartX, wallStartY, hoverTileX, hoverTileY, workers);
+			if (Keyboard.pressedKeys[Keyboard.KEY_SHIFT]) {
+				// Shift: keep going from the end of this wall.
+				wallStartX = hoverTileX;
+				wallStartY = hoverTileY;
+			} else {
+				wallStartX = wallStartY = -1;
+				placing = -1;
+			}
+			return;
+		}
+		RtsOrders.place(placing, hoverTileX - w / 2, hoverTileY - h / 2, workers, placeRotation);
 		if (!Keyboard.pressedKeys[Keyboard.KEY_SHIFT]) {
 			placing = -1;
 		}
@@ -789,18 +837,34 @@ public final class RtsControls {
 
 		// Placement footprint.
 		if (placing >= 0 && hoverTileX >= 0 && placing < RtsState.buildingWidth.length) {
-			int w = RtsState.buildingWidth[placing];
-			int h = RtsState.buildingHeight[placing];
-			int x0 = hoverTileX - w / 2;
-			int y0 = hoverTileY - h / 2;
-			boolean fits = fits(x0, y0, w, h);
-			int colour = fits ? 0x40ff40 : 0xff3030;
-			outline(x0, y0, w, h, colour);
-			outline(x0 + 1, y0 + 1, w - 2, h - 2, colour);
-			int cx = tileFineX(x0) + w * 64, cy = tileFineY(y0) + h * 64;
-			int[] c = insideScene(cx, cy) ? project(cx, cy, 0) : null;
-			if (c != null) {
-				Draw.textCentre(RtsState.BUILDING_NAMES[placing] + (fits ? "" : " (blocked)"), c[0], c[1], colour);
+			if (placing == RtsState.BUILDING_WALL) {
+				drawWallPreview();
+			} else {
+				int w = placeWidth();
+				int h = placeHeight();
+				int x0 = hoverTileX - w / 2;
+				int y0 = hoverTileY - h / 2;
+				boolean fits = fits(x0, y0, w, h, 2);
+				// Each blocked tile (trees, rocks, water, walls) in red; the server makes the final call.
+				for (int tx = x0; tx < x0 + w; tx++) {
+					for (int ty = y0; ty < y0 + h; ty++) {
+						if (tileBlocked(tx, ty)) {
+							fits = false;
+							outline(tx, ty, 1, 1, 0xff3030);
+						}
+					}
+				}
+				int colour = fits ? 0x40ff40 : 0xff3030;
+				outline(x0, y0, w, h, colour);
+				outline(x0 + 1, y0 + 1, w - 2, h - 2, colour);
+				// The front (door side) turns with the building: a mark on its south edge, turned.
+				int[][] front = {{x0 + w / 2, y0}, {x0, y0 + h / 2}, {x0 + w / 2, y0 + h - 1}, {x0 + w - 1, y0 + h / 2}};
+				outline(front[placeRotation][0], front[placeRotation][1], 1, 1, 0xffff40);
+				int cx = tileFineX(x0) + w * 64, cy = tileFineY(y0) + h * 64;
+				int[] c = insideScene(cx, cy) ? project(cx, cy, 0) : null;
+				if (c != null) {
+					Draw.textCentre(RtsState.BUILDING_NAMES[placing] + (fits ? "" : " (blocked)") + "  [R: turn]", c[0], c[1], colour);
+				}
 			}
 		}
 
@@ -812,8 +876,65 @@ public final class RtsControls {
 		}
 	}
 
-	/** Client-side guess: inside the map and clear of known buildings (2 tiles). The server decides. */
-	private static boolean fits(int x0, int y0, int w, int h) {
+	/** The wall line from the first click (or the hovered tile) to the hovered tile, tile by tile. */
+	private static void drawWallPreview() {
+		int sx = wallStartX >= 0 ? wallStartX : hoverTileX;
+		int sy = wallStartX >= 0 ? wallStartY : hoverTileY;
+		List<int[]> line = wallLine(sx, sy, hoverTileX, hoverTileY);
+		boolean all = true;
+		for (int[] t : line) {
+			boolean ok = !tileBlocked(t[0], t[1]) && fits(t[0], t[1], 1, 1, 1);
+			all &= ok;
+			outline(t[0], t[1], 1, 1, ok ? 0x40ff40 : 0xff3030);
+		}
+		int[] c = insideScene(tileFineX(hoverTileX) + 64, tileFineY(hoverTileY) + 64) ? project(tileFineX(hoverTileX) + 64, tileFineY(hoverTileY) + 64, 0) : null;
+		if (c != null) {
+			int[] cost = RtsState.BUILDING_WALL < RtsState.buildingCost.length ? RtsState.buildingCost[RtsState.BUILDING_WALL] : null;
+			String price = cost == null ? "" : " (" + RtsState.costText(multiply(cost, line.size())) + ")";
+			Draw.textCentre(wallStartX < 0 ? "Wall: click the start" : line.size() + " wall pieces" + price, c[0], c[1] - 12, all ? 0x40ff40 : 0xff3030);
+		}
+	}
+
+	private static int[] multiply(int[] cost, int n) {
+		int[] out = new int[cost.length];
+		for (int i = 0; i < cost.length; i++) {
+			out[i] = cost[i] * n;
+		}
+		return out;
+	}
+
+	/** The same staircase line the server builds: one axis per step, so there are no corner gaps. */
+	private static List<int[]> wallLine(int x, int y, int tx, int ty) {
+		List<int[]> out = new ArrayList<int[]>();
+		int dx = Math.abs(tx - x), dy = Math.abs(ty - y);
+		int sx = Integer.signum(tx - x), sy = Integer.signum(ty - y);
+		int err = dx - dy;
+		out.add(new int[]{x, y});
+		while ((x != tx || y != ty) && out.size() < 64) {
+			if (y == ty || (x != tx && 2 * err > -dy)) {
+				err -= dy;
+				x += sx;
+			} else {
+				err += dx;
+				y += sy;
+			}
+			out.add(new int[]{x, y});
+		}
+		return out;
+	}
+
+	/** True if the client's collision map says the tile is blocked (scenery, water, walls). */
+	private static boolean tileBlocked(int x, int y) {
+		rt4.CollisionMap map = rt4.PathFinder.collisionMaps[rt4.Player.plane];
+		int lx = x - Camera.originX, ly = y - Camera.originY;
+		if (map == null || lx < 0 || ly < 0 || lx >= map.flags.length || ly >= map.flags[lx].length) {
+			return false;
+		}
+		return (map.flags[lx][ly] & 0x1280100) != 0;
+	}
+
+	/** Client-side guess: inside the map and {@code gap} tiles clear of known buildings. The server decides. */
+	private static boolean fits(int x0, int y0, int w, int h, int gap) {
 		if (RtsState.mapWidth > 0) {
 			int m = 10;
 			if (x0 < RtsState.mapX + m || y0 < RtsState.mapY + m || x0 + w > RtsState.mapX + RtsState.mapWidth - m || y0 + h > RtsState.mapY + RtsState.mapHeight - m) {
@@ -823,7 +944,8 @@ public final class RtsControls {
 		for (RtsState.Building b : RtsState.buildings) {
 			int gapX = Math.max(b.x - (x0 + w), x0 - (b.x + b.width));
 			int gapY = Math.max(b.y - (y0 + h), y0 - (b.y + b.height));
-			if (gapX < 2 && gapY < 2) {
+			int need = gap == 1 && b.kind == RtsState.BUILDING_WALL ? 0 : gap;
+			if (gapX < need && gapY < need) {
 				return false;
 			}
 		}
@@ -1025,6 +1147,8 @@ public final class RtsControls {
 					unlocked && RtsState.canAfford(cost), new Runnable() {
 					public void run() {
 						placing = kind;
+						placeRotation = 0;
+						wallStartX = wallStartY = -1;
 						attackMoveArmed = false;
 					}
 				}));
@@ -1044,7 +1168,7 @@ public final class RtsControls {
 			}));
 		} else if (blds.size() == 1) {
 			RtsState.Building b = blds.get(0);
-			title = RtsState.BUILDING_NAMES[b.kind] + "  " + b.hpPercent + "% health" + (b.progress < 100 ? ", building " + b.progress + "%" : "")
+			title = RtsState.BUILDING_NAMES[b.kind] + (b.look > 0 && b.look < RtsState.LOOK_NAMES.length ? " (" + RtsState.LOOK_NAMES[b.look] + ")" : "") + "  " + b.hpPercent + "% health" + (b.progress < 100 ? ", building " + b.progress + "%" : "")
 				+ (b.training != RtsState.NONE ? ", training " + RtsState.UNIT_NAMES[b.training] + " " + b.trainPercent + "%" : "") + (b.queue > 0 ? ", " + b.queue + " queued" : "");
 			if (b.id == RtsState.ageUpBuilding) {
 				title += ", advancing to " + RtsState.ageName(RtsState.age + 1) + " " + RtsState.ageUpPercent + "%";
@@ -1182,7 +1306,9 @@ public final class RtsControls {
 			}
 		}
 		if (placing >= 0) {
-			title = "Place the " + RtsState.BUILDING_NAMES[placing].toLowerCase() + ": left-click (Shift: several), right-click or Esc to cancel";
+			title = placing == RtsState.BUILDING_WALL
+				? "Wall: click the start, then the end (Shift: keep going), right-click or Esc to cancel"
+				: "Place the " + RtsState.BUILDING_NAMES[placing].toLowerCase() + ": left-click (Shift: several), R to turn, right-click or Esc to cancel";
 		} else if (attackMoveArmed) {
 			title = "Attack-move: left-click where to go, Esc to cancel";
 		}
