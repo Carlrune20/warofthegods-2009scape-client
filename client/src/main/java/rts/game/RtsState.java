@@ -23,11 +23,13 @@ public final class RtsState {
 
 	public static final String[] GODS = {"Saradomin", "Zamorak"};
 	public static final int[] GOD_COLOURS = {0x3a6fe0, 0xd02020};
-	public static final String[] UNIT_NAMES = {"Worker", "Warrior", "Archer", "Cavalry"};
+	public static final String[] UNIT_NAMES = {"Worker", "Warrior", "Archer", "Mage", "Knight"};
 	public static final int UNIT_WORKER = 0;
-	public static final String[] BUILDING_NAMES = {"Town center", "House", "Barracks", "Archery range", "Stables"};
+	public static final String[] BUILDING_NAMES = {"Town center", "House", "Barracks", "Archery range", "Wizard tower", "Fortress", "Tower"};
 	/** Which unit each building trains (index into UNIT_NAMES), or -1. */
-	public static final int[] BUILDING_TRAINS = {0, -1, 1, 2, 3};
+	public static final int[] BUILDING_TRAINS = {0, -1, 1, 2, 3, 4, -1};
+	/** Team-wide research (index into the server's research table). Watch towers make every tower shoot. */
+	public static final String[] RESEARCH_NAMES = {"Watch towers"};
 
 	public static final class Team {
 		public int god;
@@ -63,6 +65,18 @@ public final class RtsState {
 		}
 	}
 
+	/** A team-wide research, as the server reports it for my team. */
+	public static final class Research {
+		public int[] cost;
+		/** The building kind it is researched at. */
+		public int at;
+		/** 0 not started, 1 under way, 2 done. */
+		public int status;
+		public int percent;
+		/** The building researching it, or 0xFFFF. */
+		public int building;
+	}
+
 	public static final class LobbyTeam {
 		public int god;
 		public boolean ai;
@@ -86,6 +100,7 @@ public final class RtsState {
 	public static int[] buildingHeight = new int[0];
 	public static int[][] buildingCost = new int[0][];
 	public static int[][] unitCost = new int[0][];
+	public static Research[] research = new Research[0];
 	/** Bumped on every state message. */
 	public static int version = 0;
 
@@ -190,6 +205,18 @@ public final class RtsState {
 		for (int i = 0; i < unitKinds; i++) {
 			unitCost[i] = new int[]{buf.g2(), buf.g2(), buf.g2()};
 		}
+		int researchCount = buf.g1();
+		Research[] rs = new Research[researchCount];
+		for (int i = 0; i < researchCount; i++) {
+			Research r = new Research();
+			r.cost = new int[]{buf.g2(), buf.g2(), buf.g2()};
+			r.at = buf.g1();
+			r.status = buf.g1();
+			r.percent = buf.g1();
+			r.building = buf.g2();
+			rs[i] = r;
+		}
+		research = rs;
 		version++;
 		RtsControls.onState();
 	}

@@ -674,8 +674,35 @@ public final class RtsControls {
 					}
 				}));
 			}
+			for (int r = 0; r < RtsState.research.length && r < RtsState.RESEARCH_NAMES.length; r++) {
+				final RtsState.Research res = RtsState.research[r];
+				if (res.at != b.kind || b.progress < 100 || res.status == 2) {
+					continue;
+				}
+				final int which = r;
+				if (res.status == 1) {
+					boolean here = res.building == b.id;
+					title += ", researching " + RtsState.RESEARCH_NAMES[r] + " " + res.percent + "%";
+					bar.add(new Draw.Button(0, 0, bw, bh, here ? "Cancel research" : RtsState.RESEARCH_NAMES[r], here ? RtsState.RESEARCH_NAMES[r] : res.percent + "% (elsewhere)", here, new Runnable() {
+						public void run() {
+							RtsOrders.research(b.id, RtsState.NONE);
+						}
+					}));
+				} else {
+					bar.add(new Draw.Button(0, 0, bw, bh, RtsState.RESEARCH_NAMES[r], RtsState.costText(res.cost), RtsState.canAfford(res.cost), new Runnable() {
+						public void run() {
+							RtsOrders.research(b.id, which);
+						}
+					}));
+				}
+			}
 		} else if (workers > 0) {
 			title = workers + " worker" + (workers == 1 ? "" : "s") + (army > 0 ? ", " + army + " soldiers" : "") + ": build";
+			int kinds = Math.min(RtsState.BUILDING_NAMES.length, RtsState.buildingCost.length);
+			if (kinds > 0) {
+				// Seven buildings don't fit the fixed-size view at full width: narrow the buttons to fit.
+				bw = Math.max(64, Math.min(bw, (ScriptRunner.viewportWidth - 16 + gap) / kinds - gap));
+			}
 			for (int k = 0; k < RtsState.BUILDING_NAMES.length && k < RtsState.buildingCost.length; k++) {
 				final int kind = k;
 				int[] cost = RtsState.buildingCost[k];
