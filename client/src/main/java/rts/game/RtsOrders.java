@@ -68,11 +68,31 @@ public final class RtsOrders {
 		}
 	}
 
-	public static void place(int kind, int x, int y, List<Integer> workers) {
+	public static void place(int kind, int x, int y, List<Integer> workers, int rotation) {
 		int body = start(4);
 		Protocol.outboundBuffer.p1(kind);
 		Protocol.outboundBuffer.p2(x);
 		Protocol.outboundBuffer.p2(y);
+		units(workers, 0, Math.min(workers.size(), MAX_UNITS));
+		Protocol.outboundBuffer.p1(rotation);
+		end(body);
+	}
+
+	/** Workers repair one of our damaged buildings. */
+	public static void repair(List<Integer> workers, int buildingId) {
+		int body = start(14);
+		Protocol.outboundBuffer.p2(buildingId);
+		units(workers, 0, Math.min(workers.size(), MAX_UNITS));
+		end(body);
+	}
+
+	/** Lays a wall from one tile to another; the workers build it piece by piece. */
+	public static void wall(int x1, int y1, int x2, int y2, List<Integer> workers) {
+		int body = start(15);
+		Protocol.outboundBuffer.p2(x1);
+		Protocol.outboundBuffer.p2(y1);
+		Protocol.outboundBuffer.p2(x2);
+		Protocol.outboundBuffer.p2(y2);
 		units(workers, 0, Math.min(workers.size(), MAX_UNITS));
 		end(body);
 	}
@@ -83,6 +103,20 @@ public final class RtsOrders {
 		Protocol.outboundBuffer.p1(unitKind);
 		Protocol.outboundBuffer.p1(count);
 		end(body);
+	}
+
+	/**
+	 * Queues {@code count} units over the buildings, each at whichever has the shortest queue (the server skips
+	 * the ones that can't train it).
+	 */
+	public static void train(List<Integer> buildingIds, int unitKind, int count) {
+		for (int from = 0; from < buildingIds.size(); from += MAX_UNITS) {
+			int body = start(10);
+			Protocol.outboundBuffer.p1(unitKind);
+			Protocol.outboundBuffer.p1(count);
+			units(buildingIds, from, Math.min(buildingIds.size(), from + MAX_UNITS));
+			end(body);
+		}
 	}
 
 	public static void cancel(int buildingId) {
@@ -99,12 +133,43 @@ public final class RtsOrders {
 		end(body);
 	}
 
+	/** Removes a building's rally point: new units stay by the building. */
+	public static void clearRally(int buildingId) {
+		rally(buildingId, 0xFFFF, 0xFFFF);
+	}
+
 	public static void stop(List<Integer> ids) {
 		for (int from = 0; from < ids.size(); from += MAX_UNITS) {
 			int body = start(8);
 			units(ids, from, Math.min(ids.size(), from + MAX_UNITS));
 			end(body);
 		}
+	}
+
+	/** Starts research {@code research} at a building, or with {@link RtsState#NONE} cancels the research under way there. */
+	public static void research(int buildingId, int research) {
+		int body = start(11);
+		Protocol.outboundBuffer.p2(buildingId);
+		Protocol.outboundBuffer.p1(research);
+		end(body);
+	}
+
+	/** Workers right-clicked something: the server picks the job (hunt, chop, mine, farm, build or move). */
+	public static void work(List<Integer> workers, int x, int y, int npcIndex) {
+		for (int from = 0; from < workers.size(); from += MAX_UNITS) {
+			int body = start(12);
+			Protocol.outboundBuffer.p2(x);
+			Protocol.outboundBuffer.p2(y);
+			Protocol.outboundBuffer.p2(npcIndex < 0 ? 0xFFFF : npcIndex);
+			units(workers, from, Math.min(workers.size(), from + MAX_UNITS));
+			end(body);
+		}
+	}
+
+	public static void ageUp(int buildingId) {
+		int body = start(13);
+		Protocol.outboundBuffer.p2(buildingId);
+		end(body);
 	}
 
 	public static void requestLobby() {

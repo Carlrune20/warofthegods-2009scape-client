@@ -75,13 +75,19 @@ instead of around your hero (within the 104x104 area the client has loaded).
 
 | Input | Action |
 | --- | --- |
-| Left-click a unit or building | Select it (Shift adds to the selection) |
-| Left-drag | Box select (soldiers are preferred over workers) |
+| Left-click a unit or building | Select it (Shift adds to the selection, units and buildings together) |
+| Double-click a building | Select all your buildings of that kind |
+| Left-drag | Box select (soldiers are preferred over workers; with no units in the box, your buildings) |
+| Ctrl+1 to 0 | Make the selection (units and buildings) a control group |
+| Shift+1 to 0 | Add the selection to that control group |
+| 1 to 0 | Select the control group; press it twice to centre the camera on it. Groups also show as buttons above the command bar |
 | Right-click the ground | Move there (Ctrl: attack-move, fighting anything on the way) |
 | Right-click an enemy unit, player or building | Attack it |
 | Right-click your own unfinished building, with workers | Help build it |
-| Right-click with only a building selected | Set its rally point |
-| Command bar (bottom of the view) | Workers: pick a building, then left-click to place it (Shift: place several). Buildings: train (Shift: 5) and cancel. Soldiers: attack-move and stop |
+| Right-click with only buildings selected | Set the rally point of all of them (a flag shows it while they're selected) |
+| Right-click one of your units in a control group, with only buildings selected | Rally to that group: each new unit joins the group and walks over to it |
+| Right-click with units and buildings selected | The units get the order, and the buildings rally to where you clicked |
+| Command bar (bottom of the view) | Workers: pick a building, then left-click to place it (Shift: place several). Buildings: one Train button per unit kind; each click queues one (Shift: 5) at whichever selected building has the shortest queue. Cancel takes one back, Clear rally removes rally points. Soldiers: attack-move and stop |
 | Esc | Cancel placing or attack-move, close the game menu |
 
 The top left shows your god, resources (or "Deathmatch" while everything is free) and units/housing. Team
