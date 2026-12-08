@@ -25,9 +25,12 @@ public final class RtsState {
 	public static final int[] GOD_COLOURS = {0x3a6fe0, 0xd02020};
 	public static final String[] UNIT_NAMES = {"Worker", "Warrior", "Archer", "Cavalry"};
 	public static final int UNIT_WORKER = 0;
-	public static final String[] BUILDING_NAMES = {"Town center", "House", "Barracks", "Archery range", "Stables"};
+	public static final String[] BUILDING_NAMES = {"Town center", "House", "Barracks", "Archery range", "Stables", "Storehouse", "Farm"};
 	/** Which unit each building trains (index into UNIT_NAMES), or -1. */
-	public static final int[] BUILDING_TRAINS = {0, -1, 1, 2, 3};
+	public static final int[] BUILDING_TRAINS = {0, -1, 1, 2, 3, -1, -1};
+	public static final int BUILDING_TOWN_CENTER = 0;
+	public static final String[] RESOURCE_NAMES = {"food", "wood", "gold"};
+	public static final String[] AGE_NAMES = {"", "Age I", "Age II", "Age III", "Age IV"};
 
 	public static final class Team {
 		public int god;
@@ -86,6 +89,16 @@ public final class RtsState {
 	public static int[] buildingHeight = new int[0];
 	public static int[][] buildingCost = new int[0][];
 	public static int[][] unitCost = new int[0][];
+	/** My team's age (1 is Age I), the age each building kind needs, and the next age (0 at the last). */
+	public static int age = 1;
+	public static int[] buildingMinAge = new int[0];
+	public static int nextAge;
+	public static int[] nextAgeCost = new int[3];
+	/** The town center advancing my age, or -1, and how far along it is. */
+	public static int ageUpBuilding = -1;
+	public static int ageUpPercent;
+	/** What my workers carry: npc index -> {resource, amount}. */
+	public static final Map<Integer, int[]> carrying = new HashMap<Integer, int[]>();
 	/** Bumped on every state message. */
 	public static int version = 0;
 
@@ -190,6 +203,23 @@ public final class RtsState {
 		for (int i = 0; i < unitKinds; i++) {
 			unitCost[i] = new int[]{buf.g2(), buf.g2(), buf.g2()};
 		}
+		age = buf.g1();
+		int ageKinds = buf.g1();
+		buildingMinAge = new int[ageKinds];
+		for (int i = 0; i < ageKinds; i++) {
+			buildingMinAge[i] = buf.g1();
+		}
+		int advancing = buf.g2();
+		ageUpBuilding = advancing == 0xFFFF ? -1 : advancing;
+		ageUpPercent = buf.g1();
+		nextAge = buf.g1();
+		nextAgeCost = new int[]{buf.g2(), buf.g2(), buf.g2()};
+		carrying.clear();
+		int carriers = buf.g2();
+		for (int i = 0; i < carriers; i++) {
+			int npc = buf.g2();
+			carrying.put(npc, new int[]{buf.g1(), buf.g1()});
+		}
 		version++;
 		RtsControls.onState();
 	}
@@ -257,6 +287,15 @@ public final class RtsState {
 			}
 		}
 		return sb.length() == 0 ? "free" : sb.toString();
+	}
+
+	public static String ageName(int a) {
+		return a >= 0 && a < AGE_NAMES.length ? AGE_NAMES[a] : "Age " + a;
+	}
+
+	/** The age building kind {@code kind} needs, 1 when unknown. */
+	public static int minAge(int kind) {
+		return kind >= 0 && kind < buildingMinAge.length ? buildingMinAge[kind] : 1;
 	}
 
 	public static boolean canAfford(int[] cost) {

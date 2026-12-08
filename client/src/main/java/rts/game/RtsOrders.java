@@ -107,6 +107,24 @@ public final class RtsOrders {
 		}
 	}
 
+	/** Workers right-clicked something: the server picks the job (hunt, chop, mine, farm, build or move). */
+	public static void work(List<Integer> workers, int x, int y, int npcIndex) {
+		for (int from = 0; from < workers.size(); from += MAX_UNITS) {
+			int body = start(10);
+			Protocol.outboundBuffer.p2(x);
+			Protocol.outboundBuffer.p2(y);
+			Protocol.outboundBuffer.p2(npcIndex < 0 ? 0xFFFF : npcIndex);
+			units(workers, from, Math.min(workers.size(), from + MAX_UNITS));
+			end(body);
+		}
+	}
+
+	public static void ageUp(int buildingId) {
+		int body = start(11);
+		Protocol.outboundBuffer.p2(buildingId);
+		end(body);
+	}
+
 	public static void requestLobby() {
 		int body = start(9);
 		end(body);

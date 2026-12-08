@@ -23,9 +23,10 @@ import java.util.Map;
  *
  * <ul>
  *   <li>Left-click a unit or building of yours to select it, drag a box to select units, Shift adds.</li>
- *   <li>Right-click: attack the enemy unit, player or building under the mouse; send workers to build or
- *   help with one of your sites; otherwise move there (Ctrl: attack-move). With only a building selected,
- *   right-click sets its rally point.</li>
+ *   <li>Right-click: soldiers attack the enemy unit, player or building under the mouse, otherwise move there
+ *   (Ctrl: attack-move). Workers hunt the animal, chop the tree or mine the rock under the mouse, build, farm or
+ *   drop off at one of your buildings, otherwise walk there. With only a building selected, right-click sets
+ *   its rally point.</li>
  *   <li>The command bar: workers get build buttons, a building gets train and cancel buttons, soldiers
  *   get stop and attack-move.</li>
  *   <li>Placing: a footprint follows the mouse (green where it fits as far as the client knows, red where it
@@ -324,29 +325,30 @@ public final class RtsControls {
 			}
 			return;
 		}
-		int enemy = npcAt(mx, my, false);
-		if (enemy >= 0 && !army.isEmpty()) {
-			RtsOrders.attackEntity(army, false, enemy);
-			return;
-		}
-		int player = playerAt(mx, my);
-		if (player >= 0 && !army.isEmpty()) {
-			RtsOrders.attackEntity(army, true, player);
-			return;
-		}
+		int npc = npcAt(mx, my, false);
+		// An NPC that is no team's unit is a wild animal (or monster): workers hunt it.
+		boolean wild = npc >= 0 && RtsState.units.get(npc) == null;
 		RtsState.Building b = hoverTileX >= 0 ? RtsState.buildingAt(hoverTileX, hoverTileY) : null;
-		if (b != null) {
-			if (b.team != RtsState.myTeam && !army.isEmpty()) {
+		if (!army.isEmpty()) {
+			int player = npc >= 0 ? -1 : playerAt(mx, my);
+			if (npc >= 0) {
+				RtsOrders.attackEntity(army, false, npc);
+			} else if (player >= 0) {
+				RtsOrders.attackEntity(army, true, player);
+			} else if (b != null && b.team != RtsState.myTeam) {
 				RtsOrders.building(army, b.id);
-				return;
-			}
-			if (b.team == RtsState.myTeam && b.progress < 100 && !workers.isEmpty()) {
-				RtsOrders.building(workers, b.id);
-				return;
+			} else if (hoverTileX >= 0) {
+				RtsOrders.move(army, hoverTileX, hoverTileY, Keyboard.pressedKeys[Keyboard.KEY_CTRL]);
 			}
 		}
-		if (hoverTileX >= 0) {
-			RtsOrders.move(selected, hoverTileX, hoverTileY, Keyboard.pressedKeys[Keyboard.KEY_CTRL]);
+		if (!workers.isEmpty()) {
+			if (b != null && b.team == RtsState.myTeam) {
+				// Build it, farm it, or bring it what they carry.
+				RtsOrders.building(workers, b.id);
+			} else if (wild || hoverTileX >= 0) {
+				// The server decides: hunt the animal, carve a carcass, chop the tree, mine the rock, or just walk there.
+				RtsOrders.work(workers, hoverTileX, hoverTileY, wild ? npc : -1);
+			}
 		}
 	}
 
@@ -608,7 +610,7 @@ public final class RtsControls {
 		if (RtsState.myTeam != RtsState.NONE && RtsState.myTeam < RtsState.teams.length) {
 			int god = RtsState.teams[RtsState.myTeam].god;
 			String res = RtsState.deathmatch ? "Deathmatch: everything is free" : RtsState.food + " food   " + RtsState.wood + " wood   " + RtsState.gold + " gold   " + RtsState.favor + " favor";
-			String line = RtsState.GODS[god] + "   " + res + "   Units " + RtsState.population + "/" + RtsState.populationCap;
+			String line = RtsState.GODS[god] + "   " + RtsState.ageName(RtsState.age) + "   " + res + "   Units " + RtsState.population + "/" + RtsState.populationCap;
 			Draw.fillAlpha(left - 4, top - 13, Draw.width(line) + 8, 17, 0x000000, 140);
 			Draw.text(line, left, top, RtsState.GOD_COLOURS[god]);
 		} else {
@@ -660,7 +662,20 @@ public final class RtsControls {
 			}
 			title = RtsState.BUILDING_NAMES[b.kind] + "  " + b.hpPercent + "% health" + (b.progress < 100 ? ", building " + b.progress + "%" : "")
 				+ (b.training != RtsState.NONE ? ", training " + RtsState.UNIT_NAMES[b.training] + " " + b.trainPercent + "%" : "") + (b.queue > 0 ? ", " + b.queue + " queued" : "");
-			final int trains = RtsState.BUILDING_TRAINS[b.kind];
+			if (b.id == RtsState.ageUpBuilding) {
+				title += ", advancing to " + RtsState.ageName(RtsState.age + 1) + " " + RtsState.ageUpPercent + "%";
+			}
+			final int trains = b.kind < RtsState.BUILDING_TRAINS.length ? RtsState.BUILDING_TRAINS[b.kind] : -1;
+			if (b.kind == RtsState.BUILDING_TOWN_CENTER && b.progress >= 100 && RtsState.nextAge > 0) {
+				final int[] ageCost = RtsState.nextAgeCost;
+				boolean busy = RtsState.ageUpBuilding >= 0;
+				bar.add(new Draw.Button(0, 0, bw, bh, RtsState.ageName(RtsState.nextAge), busy ? "advancing" : RtsState.costText(ageCost),
+					!busy && RtsState.canAfford(ageCost), new Runnable() {
+					public void run() {
+						RtsOrders.ageUp(b.id);
+					}
+				}));
+			}
 			if (trains >= 0 && b.progress >= 100) {
 				final int[] cost = trains < RtsState.unitCost.length ? RtsState.unitCost[trains] : null;
 				bar.add(new Draw.Button(0, 0, bw, bh, "Train " + RtsState.UNIT_NAMES[trains], RtsState.costText(cost), RtsState.canAfford(cost), new Runnable() {
@@ -668,18 +683,35 @@ public final class RtsControls {
 						RtsOrders.train(b.id, trains, Keyboard.pressedKeys[Keyboard.KEY_SHIFT] ? 5 : 1);
 					}
 				}));
-				bar.add(new Draw.Button(0, 0, bw, bh, "Cancel", "last in queue", b.queue > 0, new Runnable() {
+				bar.add(new Draw.Button(0, 0, bw, bh, "Cancel", "last in queue", b.queue > 0 || b.id == RtsState.ageUpBuilding, new Runnable() {
 					public void run() {
 						RtsOrders.cancel(b.id);
 					}
 				}));
 			}
 		} else if (workers > 0) {
-			title = workers + " worker" + (workers == 1 ? "" : "s") + (army > 0 ? ", " + army + " soldiers" : "") + ": build";
+			int[] carried = new int[3];
+			for (Integer id : selected) {
+				int[] c = RtsState.carrying.get(id);
+				if (c != null && c[0] >= 0 && c[0] < 3) {
+					carried[c[0]] += c[1];
+				}
+			}
+			StringBuilder load = new StringBuilder();
+			for (int r = 0; r < 3; r++) {
+				if (carried[r] > 0) {
+					load.append(load.length() == 0 ? ", carrying " : " and ").append(carried[r]).append(' ').append(RtsState.RESOURCE_NAMES[r]);
+				}
+			}
+			title = workers + " worker" + (workers == 1 ? "" : "s") + (army > 0 ? ", " + army + " soldiers" : "") + load
+				+ "  (right-click a tree, rock or animal to gather): build";
 			for (int k = 0; k < RtsState.BUILDING_NAMES.length && k < RtsState.buildingCost.length; k++) {
 				final int kind = k;
 				int[] cost = RtsState.buildingCost[k];
-				bar.add(new Draw.Button(0, 0, bw, bh, RtsState.BUILDING_NAMES[k], RtsState.costText(cost), RtsState.canAfford(cost), new Runnable() {
+				int needs = RtsState.minAge(k);
+				boolean unlocked = needs <= RtsState.age;
+				bar.add(new Draw.Button(0, 0, bw, bh, RtsState.BUILDING_NAMES[k], unlocked ? RtsState.costText(cost) : "needs " + RtsState.ageName(needs),
+					unlocked && RtsState.canAfford(cost), new Runnable() {
 					public void run() {
 						placing = kind;
 						attackMoveArmed = false;
