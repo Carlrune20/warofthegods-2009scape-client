@@ -21,6 +21,8 @@ public final class RtsState {
 	private static final int MSG_NO_GAME = 3;
 	/** Objects on upper floors (roofs): the normal loc packets only reach the plane the player stands on. */
 	private static final int MSG_LOCS = 4;
+	/** NPC type changes from the editor, see {@link rts.NpcOverrides}. */
+	private static final int MSG_NPC_TYPES = 5;
 	public static final int NONE = 255;
 
 	public static final String[] GODS = {"Saradomin", "Zamorak"};
@@ -155,6 +157,8 @@ public final class RtsState {
 			readLobby(buf);
 		} else if (type == MSG_LOCS) {
 			readLocs(buf);
+		} else if (type == MSG_NPC_TYPES) {
+			rts.NpcOverrides.read(buf);
 		} else if (type == MSG_NO_GAME) {
 			inGame = false;
 			units.clear();

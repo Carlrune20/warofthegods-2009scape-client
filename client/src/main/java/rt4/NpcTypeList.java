@@ -34,6 +34,7 @@ public class NpcTypeList {
 		if (data != null) {
 			npc.decode(new Buffer(data));
 		}
+		rts.NpcOverrides.apply(npc);
 		npc.postDecode();
 		types.put(npc, id);
 		return npc;
