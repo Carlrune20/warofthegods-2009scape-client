@@ -1,39 +1,69 @@
-[Fork of Pazaz/RT4-Client](https://github.com/pazaz/rt4-client)
+# War of the Gods: 2009scape client
 
-## Goals
+War of the Gods is a real-time strategy game built on top of [2009scape](https://gitlab.com/2009scape/2009scape).
+This is its client, a fork of [RT4-Client](https://github.com/Pazaz/RT4-Client), the open source 530 client used by
+2009scape. It adds a free RTS camera with a whole-map renderer, unit and building selection, orders and control
+groups, and the screens the game needs. It only works with the matching server,
+[warofthegods-2009scape-server](https://github.com/carlrune20/warofthegods-2009scape-server).
 
-* Create new static classes by grouping related members
-* Fix poor decompiler behavior (fernflower)
-* Replace magic numbers and bitmasks with named final fields
-* Refactor code to improve behavior/readability
-* Modernize code/libraries (High DPI support, modern refresh rates, ...)
-* Support existing servers via global config flags that adjust packet behaviors
-* Organize classes into packages
+**This is not the 2009scape client.** It is an independent fork and is not affiliated with or supported by the
+2009scape team or the RT4-Client authors. Please don't take War of the Gods bug reports or questions to them.
 
-OpenRS2 annotations are left in the source to build a deob map from, in case some of my changes aren't desirable.  
-That mapping can be used to generate a new deob with everything renamed for you.
+## Credits
 
-## Instructions
+- **RT4-Client and 2009scape**: the base client (deobfuscation, refactoring, HD support, plugins and everything
+  listed under [Upstream client changes](#upstream-client-changes)) is the work of Pazaz and the RT4-Client and
+  2009scape contributors. War of the Gods would not exist without it. Thank you.
+- **All new code in this fork was written by AI.** Every addition on top of RT4-Client (the RTS view and renderer,
+  RTS controls and HUD, generated map and world map support, display options, chat changes, testing cheats and
+  these docs) was written by Claude, Anthropic's AI model, directed by the project owner.
+
+RuneScape is a trademark of Jagex Ltd. This project is a non-commercial fan project and is not affiliated with Jagex.
+
+## Features
+
+- **RTS view** (V, HD only): a free camera that pans, rotates, tilts to top-down and zooms far out, with the whole
+  generated map baked into GPU buffers so you can see the entire battlefield.
+- **Commanding an army**: click and box selection, double-click to select every building of a kind, control groups
+  (units and buildings together), move, attack-move, attack, rally points and group rally.
+- **Economy and building**: workers gather by right-click (hunt, chop, mine, farm), build, repair and lay walls point
+  to point. Place buildings with a ghost preview and rotate them with R. Train units, advance ages and research from
+  the command bar.
+- **Buildings that change**: build stages, damage looks, age looks, and roofs and upper floors drawn on every floor.
+- **Game menu** (B): set up teams, start a new game, end it or surrender.
+- **Generated maps**: maps the server generates are streamed to the client, shown on the world map with a "You are
+  here" marker, and drawn on the minimap.
+- **Display options**: GUI scale up to 400% for 4K screens, stretched fixed mode and HD render distance.
+- **Toggleable chat** so letter keys work as keybinds, `/` for commands and `::` for clan chat.
+- **Testing helpers**: a 10,000-slot bank and a **Change** option on skills to set a level.
+
+## Building and running
 
 Build requirements:
-* Java 8+
+* JDK 8 to 17 (Gradle 7.4 does not run on newer JDKs)
 
 Runtime requirements:
 * SD: Java 8+
-* HD on Windows, use Java 15 or lower. There is a JOGL issue on 16+ related to how they grab the WGL context from the window.
+* HD on Windows: Java 15 or lower. There is a JOGL issue on 16+ related to how they grab the WGL context from the
+  window.
 * HD on Linux: Java 8+
-* HD on macOS: Not possible yet on latest macOS. Might work for earlier OS versions.
+* HD on macOS: not possible yet on latest macOS. Might work on earlier versions.
+
+Start the [War of the Gods server](https://github.com/carlrune20/warofthegods-2009scape-server) first, then:
 
 ```
-git clone https://github.com/Pazaz/RT4-Client.git
-cd RT4-Client
+git clone https://github.com/carlrune20/warofthegods-2009scape-client.git
+cd warofthegods-2009scape-client
 ./gradlew run
 ```
 
-You will be connected to a test server automatically.  
-This server is provided by 2009scape for their own internal developments.
+`client/config.json` points at a server on `127.0.0.1`; change `ip_address` and `ip_management` to play on another
+machine. Log in with any name and password, type `/rts quickgame` to start Saradomin against Zamorak, and press V for
+the RTS view.
 
-## War of the Gods display options
+Server and client change the network protocol together, so always run matching versions of both repositories.
+
+## Display options
 
 Open **Client settings** by right-clicking the Options tab, pressing **Ctrl+O**, or typing `/settings`.
 Settings are saved to `~/.warofthegods/display.properties`.
@@ -46,7 +76,7 @@ Settings are saved to `~/.warofthegods/display.properties`.
 
 Commands: `/guiscale 2` (or `150`), `/stretch [on|off]`, `/rd <tiles>`.
 
-## War of the Gods controls
+## Controls
 
 **Chat is toggleable.** Chat starts closed, so letter keys work as keybinds. Press **Enter** to open chat, type,
 and press **Enter** again to send (that closes chat too). **Esc** closes chat without sending. Input boxes the
@@ -67,6 +97,7 @@ server opens (like "Enter amount") open chat by themselves. The bottom left of t
 | Up / Down | Tilt the RTS camera, all the way to top-down |
 | Mouse wheel, Page Up / Page Down | Zoom the RTS camera |
 | Space | Jump the RTS camera back to your hero |
+| R | Turn the building you're placing a quarter clockwise |
 
 In RTS view the camera is free of your hero, and the server sends NPCs around the point the camera looks at
 instead of around your hero (within the 104x104 area the client has loaded).
@@ -84,16 +115,23 @@ instead of around your hero (within the 104x104 area the client has loaded).
 | Right-click the ground | Move there (Ctrl: attack-move, fighting anything on the way) |
 | Right-click an enemy unit, player or building | Attack it |
 | Right-click your own unfinished building, with workers | Help build it |
+| Right-click your own damaged building, with workers | Repair it (free, but slower than building) |
+| Right-click a tree, rock, animal or farm, with workers | Chop, mine, hunt and carve, or work the farm; workers carry loads back to a town center or storehouse |
 | Right-click with only buildings selected | Set the rally point of all of them (a flag shows it while they're selected) |
 | Right-click one of your units in a control group, with only buildings selected | Rally to that group: each new unit joins the group and walks over to it |
 | Right-click with units and buildings selected | The units get the order, and the buildings rally to where you clicked |
-| Command bar (bottom of the view) | Workers: pick a building, then left-click to place it (Shift: place several). Buildings: one Train button per unit kind; each click queues one (Shift: 5) at whichever selected building has the shortest queue. Cancel takes one back, Clear rally removes rally points. Soldiers: attack-move and stop |
+| Command bar (bottom of the view) | Workers: pick a building, then left-click to place it (Shift: place several). Buildings: one Train button per unit kind; each click queues one (Shift: 5) at whichever selected building has the shortest queue. Cancel takes one back, Clear rally removes rally points. A town center advances to the next age, a tower researches Watch towers. Walls: click the start tile, then the end tile (Shift keeps going from the end). Soldiers: attack-move and stop |
 | Esc | Cancel placing or attack-move, close the game menu |
 
 The top left shows your god, resources (or "Deathmatch" while everything is free) and units/housing. Team
 colours ring every unit and outline every building, with health bars when damaged or selected.
 
-## Deviations
+## Upstream client changes
+
+These come from RT4-Client, not War of the Gods. Its goals are to group related members into static classes, fix
+decompiler output, replace magic numbers with named fields, modernize libraries (High DPI, modern refresh rates),
+support existing servers through config flags, and organize classes into packages. OpenRS2 annotations are left in
+the source so a deob map can be built from them.
 
 Configurable:
 - Packet behaviors to make it compatible with existing servers
@@ -112,20 +150,13 @@ Unconfigurable:
 - Mouse wheel camera movement (click middle button and move mouse)
 - Render FPS is set to your monitor's refresh rate
 
-
-## Policy on Use of AI Tools
-
-You, the contributor, agree to submit quality code to the best of your ability which you have tested yourself and confirmed that it works as intended, and if it doesn’t work, you agree to take constructive feedback and fix it. 
-
-You should be able to explain or defend how any part of your code works, without the use of AI or any other assistive tools. 
-
-2009scape reserves the right to reject your MR on grounds of poor quality, poor functionality, poor code style, poor attitudes or unethical over-reliance on assistive tools.  
-
-2009scape reserves the right to bar an individual from contributing due to patterns of aforementioned behavior, and close or delete all future MRs or issues or suggestions from said person without given explanation.
-
-AI may not be used to generate your MR description, your issue description, or any responses to any discourse present on the Gitlab at any time or in any fashion. If you use AI in any of these places, it will be assumed that your entire contribution is AI and that you have no clue how it functions, and the remainder of the policy outlined above will be applied to you immediately.
-
 ## Libraries Used
 
 - JOGL/Gluegen 2.4.0rc
 - Google Gson 2.9.0
+
+## License
+
+This project is licensed under the GNU Affero General Public License v3.0, the same license as RT4-Client (see
+[LICENSE](LICENSE)). The full source of this modified client, including every War of the Gods change, is available in
+this repository. The upstream code keeps its original copyright and license.
