@@ -93,6 +93,13 @@ instead of around your hero (within the 104x104 area the client has loaded).
 The top left shows your god, resources (or "Deathmatch" while everything is free) and units/housing. Team
 colours ring every unit and outline every building, with health bars when damaged or selected.
 
+## War of the Gods editor content
+
+NPCs edited in the server's content editor (`rts.editor.RtsEditor`, see `RTS.md` in the server repository) reach the
+client on login as RTS message 5: `rts.NpcOverrides` keeps the changed NPC type opcodes and `NpcTypeList.get` decodes
+them on top of the cache's type, so edited units show their new models, colours, size and scale. NPCs already in view
+are given their changed type at once. Update the server and client together.
+
 ## Deviations
 
 Configurable:
